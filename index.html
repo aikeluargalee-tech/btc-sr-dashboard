@@ -906,6 +906,81 @@ function render() {
     `);
   }
 
+  // ===== 7. LIQUIDATION CLUSTERS =====
+  if (navigatorData?.derivs?.liquidations_estimated_cmc) {
+    const liq = navigatorData.derivs.liquidations_estimated_cmc;
+    const liqRows = [];
+
+    // Upper Short Clusters (magnets above)
+    if (liq.shorts_cluster_24h && liq.shorts_cluster_24h > 0) {
+      const distPct = ((liq.shorts_cluster_24h - spotPrice) / spotPrice * 100).toFixed(2);
+      const isNear = Math.abs(distPct) < 3;
+      liqRows.push(levelRow({
+        type: 'resist', label: 'Upper Short Cluster (24h)',
+        meta: `Pull: $${(liq.shorts_24h_usd/1e6).toFixed(1)}M · ${liq.shorts_24h_usd > liq.longs_24h_usd ? 'Shorts dominate' : 'Balanced'}`,
+        price: liq.shorts_cluster_24h, dist: distPct + '%',
+        distClass: fmtDistClass(liq.shorts_cluster_24h, spotPrice),
+        actionHint: isNear ? { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: `Magnet ${distPct > 0 ? 'above' : 'at'} — resistance reinforced` } : null
+      }));
+    }
+
+    // Lower Long Clusters (magnets below)
+    if (liq.longs_cluster_24h && liq.longs_cluster_24h > 0) {
+      const distPct = ((liq.longs_cluster_24h - spotPrice) / spotPrice * 100).toFixed(2);
+      const isNear = Math.abs(distPct) < 3;
+      // Check confluence with support levels
+      let confluenceNote = '';
+      if (gateData?.anchors?.support?.price && Math.abs(liq.longs_cluster_24h - gateData.anchors.support.price) / gateData.anchors.support.price < 0.01) {
+        confluenceNote = ' ⚠ CONFLUENCE: Cluster at GATE Support';
+      } else if (navigatorData?.structure?.swing_levels_7bar?.structural_floor?.price && Math.abs(liq.longs_cluster_24h - navigatorData.structure.swing_levels_7bar.structural_floor.price) / navigatorData.structure.swing_levels_7bar.structural_floor.price < 0.01) {
+        confluenceNote = ' ⚠ CONFLUENCE: Cluster at Structural Floor';
+      }
+      const pullScore = liq.longs_24h_usd > 0 ? (liq.shorts_24h_usd / liq.longs_24h_usd).toFixed(2) : '∞';
+      liqRows.push(levelRow({
+        type: 'support', label: 'Lower Long Cluster (24h)',
+        meta: `Pull: $${(liq.longs_24h_usd/1e6).toFixed(1)}M · Pull Score: ${pullScore}${confluenceNote}`,
+        price: liq.longs_cluster_24h, dist: distPct + '%',
+        distClass: fmtDistClass(liq.longs_cluster_24h, spotPrice),
+        actionHint: isNear ? { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: `Magnet ${distPct < 0 ? 'below' : 'at'} support — wait for sweep & reclaim` } : null
+      }));
+    }
+
+    // 7D Magnet
+    if (liq.magnet_7d && liq.magnet_7d > 0) {
+      const distPct = ((liq.magnet_7d - spotPrice) / spotPrice * 100).toFixed(2);
+      liqRows.push(levelRow({
+        type: 'neutral', label: '7D Magnet Zone',
+        meta: `Largest 7-day liquidation magnet`,
+        price: liq.magnet_7d, dist: distPct + '%',
+        distClass: fmtDistClass(liq.magnet_7d, spotPrice),
+        actionHint: { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: 'Weekly gravity zone — price tends to revisit' }
+      }));
+    }
+
+    // Summary stats
+    if (liq.total_24h_usd) {
+      const shortsPct = ((liq.shorts_24h_usd / liq.total_24h_usd) * 100).toFixed(1);
+      liqRows.push(levelRow({
+        type: 'neutral', label: '24h Flow Summary',
+        meta: `Total: $${(liq.total_24h_usd/1e6).toFixed(1)}M · Shorts ${shortsPct}% / Longs ${(100-shortsPct).toFixed(1)}% · Change: ${liq.change_24h_pct >= 0 ? '+' : ''}${liq.change_24h_pct.toFixed(1)}%`,
+        price: null, dist: '—', distClass: ''
+      }));
+    }
+
+    cards.push(`
+      <article class="card" aria-labelledby="tf-liq-title">
+        <header class="card-header">
+          <div class="card-title-row">
+            ${dotHtml('floor')}
+            <span class="card-title" id="tf-liq-title">Liquidation Clusters</span>
+            ${badgeHtml('LIQ', 'vp')}
+          </div>
+        </header>
+        <div class="card-body">${liqRows.join('')}</div>
+      </article>
+    `);
+  }
+
   if (!cards.length) {
     grid.innerHTML = `<div class="card"><div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 12h6M12 9v6"/></svg><p>No data loaded. Check console for errors.</p></div></div>`;
     return;
