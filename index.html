@@ -40,27 +40,6 @@
       --shadow-sm: 0 2px 8px rgba(0,0,0,0.25);
       --transition: 180ms ease;
     }
-    @media (prefers-color-scheme: light) {
-      :root {
-        --bg: #f5f7fa;
-        --bg-elevated: #ffffff;
-        --bg-card: #ffffff;
-        --border: #e1e6eb;
-        --border-light: #d0d8e0;
-        --text: #1a222c;
-        --text-secondary: #4a5a6a;
-        --text-muted: #7a8a9a;
-        --accent-weak: rgba(0, 180, 145, 0.1);
-        --resist-weak: rgba(255, 92, 92, 0.1);
-        --support-weak: rgba(61, 219, 208, 0.1);
-        --floor-weak: rgba(255, 71, 87, 0.1);
-        --neutral-weak: rgba(255, 200, 0, 0.15);
-        --decision-weak: rgba(0, 180, 145, 0.1);
-        --info-weak: rgba(90, 159, 255, 0.1);
-        --shadow: 0 4px 24px rgba(0,0,0,0.08);
-        --shadow-sm: 0 2px 8px rgba(0,0,0,0.05);
-      }
-    }
 
     body {
       font-family: var(--font-ui);
@@ -130,7 +109,25 @@
     .spot-change { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; }
     .spot-change.positive { color: var(--support); }
     .spot-change.negative { color: var(--resist); }
-    .last-update { font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono); text-align: right; }
+
+    .time-display {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      text-align: right;
+      min-width: 160px;
+    }
+    .time-row { display: flex; gap: 8px; align-items: baseline; }
+    .time-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .time-value { color: var(--text-secondary); }
+    .time-value.sgt { color: var(--accent); font-weight: 600; }
+
+    .next-update { font-size: 0.65rem; color: var(--neutral); }
+    .next-update .countdown { font-weight: 600; color: var(--neutral); }
 
     .btn {
       display: inline-flex;
@@ -213,7 +210,6 @@
     @media (min-width: 960px) { .grid { grid-template-columns: repeat(3, 1fr); } }
     @media (min-width: 1200px) { .grid { grid-template-columns: 1.2fr 1fr 1fr; } }
 
-    /* Decision card gets priority placement */
     .card.decision { grid-column: 1 / -1; }
     @media (min-width: 960px) { .card.decision { grid-column: span 3; } }
 
@@ -264,22 +260,6 @@
     .badge-1d { background: var(--resist-weak); color: var(--resist); border: 1px solid rgba(255,92,92,0.3); }
     .badge-1w { background: var(--neutral-weak); color: #c8a800; border: 1px solid rgba(255,217,61,0.3); }
     .badge-vp { background: var(--support-weak); color: var(--support); border: 1px solid rgba(61,219,208,0.3); }
-
-    .card-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .icon-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 32px; height: 32px;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      border-radius: var(--radius-sm);
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: all var(--transition);
-    }
-    .icon-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-weak); }
-    .icon-btn svg { width: 16px; height: 16px; }
 
     .card-body { padding: 16px 18px; }
 
@@ -415,12 +395,24 @@
     .tooltip::before { content: ''; position: absolute; bottom: 110%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--border); opacity: 0; visibility: hidden; transition: all var(--transition); }
     .tooltip:hover::after, .tooltip:hover::before { opacity: 1; visibility: visible; }
 
+    /* ===== TOAST ===== */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 1000;
+      padding: 12px 20px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow);
+      font-size: 0.8rem; color: var(--text);
+      transform: translateY(100px); opacity: 0; transition: all 0.3s ease;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { border-color: var(--support); }
+    .toast.error { border-color: var(--resist); }
+
     /* ===== REDUCED MOTION ===== */
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
     /* ===== PRINT ===== */
     @media print {
-      header, .status-banner, .quick-legend, .card-actions, footer, .btn { display: none !important; }
+      header, .status-banner, .quick-legend, .card-actions, footer, .btn, .time-display { display: none !important; }
       .card { break-inside: avoid; border: 1px solid #ccc; box-shadow: none; }
       body { background: white; color: black; }
       .level-row.resist .level-price { color: #c00 !important; -webkit-print-color-adjust: exact; }
@@ -441,14 +433,18 @@
           <span class="spot-price" id="spotPrice">—</span>
           <span class="spot-change" id="spotChange">—</span>
         </div>
-        <div class="last-update" id="lastUpdate">Loading…</div>
+        <div class="time-display" id="timeDisplay">
+          <div class="time-row"><span class="time-label">UTC</span><span class="time-value" id="timeUTC">—</span></div>
+          <div class="time-row"><span class="time-label">SGT</span><span class="time-value sgt" id="timeSGT">—</span></div>
+          <div class="next-update">Next update in <span class="countdown" id="countdown">—</span></div>
+        </div>
         <button class="btn" onclick="location.reload()" title="Refresh now">
           <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
           Refresh
         </button>
-        <button class="btn primary" onclick="window.print()" title="Print / Save as PDF">
-          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-          Print
+        <button class="btn primary" onclick="copyAllData()" title="Copy all data as JSON for AI Q&A">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copy Data
         </button>
       </div>
     </header>
@@ -485,6 +481,9 @@
     </footer>
   </div>
 
+  <!-- TOAST -->
+  <div class="toast" id="toast" role="alert" aria-live="polite"></div>
+
 <script>
 // ===== CONFIG =====
 const ENDPOINTS = {
@@ -493,12 +492,15 @@ const ENDPOINTS = {
   whale: 'https://aikeluargalee-tech.github.io/btc-whale-flow-board/data/board_state.json'
 };
 
-const UA = 'btc-sr-dashboard/2.0';
+const UA = 'btc-sr-dashboard/2.1';
+const REFRESH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
 // ===== STATE =====
 let spotPrice = null;
 let spotPrev = null;
 let navigatorData = null, gateData = null, whaleData = null;
+let lastFetchTime = 0;
+let countdownTimer = null;
 
 // ===== UTIL =====
 async function fetchJSON(url) {
@@ -515,7 +517,8 @@ function fmtPrice(p) { if (p == null) return '—'; return '$' + p.toLocaleStrin
 function fmtDist(p, s) { if (p == null || !s) return '—'; return ((p - s) / s * 100).toFixed(2) + '%'; }
 function fmtDistClass(p, s) { if (p == null || !s) return ''; return p > s ? 'positive' : p < s ? 'negative' : ''; }
 function tsToDate(ts) { if (!ts) return '—'; return new Date(ts * 1000).toISOString().split('T')[0]; }
-function tsToTime(ts) { if (!ts) return '—'; return new Date(ts * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }); }
+function fmtTimeUTC(ts) { if (!ts) return '—'; return new Date(ts).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }) + ' UTC'; }
+function fmtTimeSGT(ts) { if (!ts) return '—'; return new Date(ts).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore' }) + ' SGT'; }
 
 // ===== WEEKLY COMPUTATION =====
 function computeWeeklyPivots(dailyHighs, dailyLows) {
@@ -523,8 +526,8 @@ function computeWeeklyPivots(dailyHighs, dailyLows) {
   const weekly = new Map();
   for (const p of [...dailyHighs, ...dailyLows]) {
     const dt = new Date(p.ts * 1000);
-    const day = dt.getUTCDay(); // 0=Sun
-    const diff = (day + 6) % 7; // days to Monday
+    const day = dt.getUTCDay();
+    const diff = (day + 6) % 7;
     const monday = new Date(dt); monday.setUTCHours(0,0,0,0); monday.setUTCDate(dt.getUTCDate() - diff);
     const key = monday.getTime();
     if (!weekly.has(key)) weekly.set(key, { high: -Infinity, low: Infinity, ts: key / 1000 });
@@ -601,6 +604,54 @@ function regimeBadge(regime) {
   return `<span class="regime-badge regime-${cls}">${label}</span>`;
 }
 
+// ===== TOAST =====
+function showToast(message, type = 'success') {
+  const toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.className = 'toast ' + type + ' show';
+  setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+// ===== COPY DATA =====
+function copyAllData() {
+  const data = {
+    timestamp: new Date().toISOString(),
+    spot: spotPrice,
+    navigator: navigatorData ? {
+      pack_no: navigatorData.pack_no,
+      built: navigatorData.built,
+      built_ts: navigatorData.built_ts,
+      structure: navigatorData.structure
+    } : null,
+    gate: gateData ? {
+      report_number: gateData.report_number,
+      evaluated_utc: gateData.evaluated_utc,
+      source: gateData.source,
+      live_price: gateData.live_price,
+      atr14: gateData.atr14,
+      anchors: gateData.anchors,
+      layer_a: gateData.layer_a,
+      layer_t: gateData.layer_t,
+      layer_e: gateData.layer_e,
+      verdict: gateData.verdict,
+      reason: gateData.reason,
+      economics: gateData.economics
+    } : null,
+    whale: whaleData ? {
+      volume_profile_30d: whaleData.volume_profile_30d,
+      regime: whaleData.regime,
+      last_updated: whaleData.last_updated
+    } : null
+  };
+
+  const jsonStr = JSON.stringify(data, null, 2);
+  navigator.clipboard.writeText(jsonStr).then(() => {
+    showToast('✅ Copied all data as JSON — paste into AI for Q&A', 'success');
+  }).catch(() => {
+    showToast('❌ Copy failed — check clipboard permissions', 'error');
+  });
+}
+
 // ===== MAIN RENDER =====
 function render() {
   const grid = document.getElementById('grid');
@@ -621,7 +672,10 @@ function render() {
     whaleData?.last_updated ? new Date(whaleData.last_updated).getTime() : 0
   ].filter(t => t > 0);
   const latest = timestamps.length ? new Date(Math.max(...timestamps)) : new Date();
-  document.getElementById('lastUpdate').textContent = `Updated ${latest.toLocaleString()} UTC`;
+  
+  // Update time displays
+  document.getElementById('timeUTC').textContent = fmtTimeUTC(latest.getTime());
+  document.getElementById('timeSGT').textContent = fmtTimeSGT(latest.getTime());
 
   // Source freshness
   document.getElementById('srcNavigator').textContent = navigatorData ? `Nav P${navigatorData.pack_no}` : 'Navigator —';
@@ -634,7 +688,6 @@ function render() {
     const band = gateData.layer_a?.band_status || 'UNKNOWN';
     const rows = [];
 
-    // Resistance
     if (a.resistance?.price) {
       rows.push(levelRow({
         type: 'decision', label: 'Resistance (Observed)',
@@ -647,7 +700,6 @@ function render() {
       }));
     }
 
-    // Support
     if (a.support?.price) {
       rows.push(levelRow({
         type: 'decision', label: 'Support (Observed)',
@@ -665,7 +717,6 @@ function render() {
       }));
     }
 
-    // Invalidation
     if (a.invalidation?.price) {
       rows.push(levelRow({
         type: 'floor', label: 'Invalidation (Floor)',
@@ -677,7 +728,6 @@ function render() {
       }));
     }
 
-    // Band status badge
     const bandMap = { MID_RANGE: 'wait', AT_RESISTANCE: 'resist', AT_SUPPORT: 'support', BELOW_INVAL: 'trim', PROTECTIVE_TRIM: 'trim' };
     const bandLabelMap = { MID_RANGE: 'MID RANGE', AT_RESISTANCE: 'AT RESISTANCE', AT_SUPPORT: 'AT SUPPORT', BELOW_INVAL: 'BELOW INVALIDATION', PROTECTIVE_TRIM: 'PROTECTIVE TRIM' };
 
@@ -755,7 +805,6 @@ function render() {
     const highRows = (p.highs || []).slice(-8).map(h => levelRow({ type: 'resist', label: `Swing High`, meta: tsToDate(h.ts), price: h.price, dist: fmtDist(h.price, spotPrice), distClass: fmtDistClass(h.price, spotPrice) })).join('');
     const lowRows = (p.lows || []).slice(-8).map(l => levelRow({ type: 'support', label: `Swing Low`, meta: tsToDate(l.ts), price: l.price, dist: fmtDist(l.price, spotPrice), distClass: fmtDistClass(l.price, spotPrice) })).join('');
 
-    // Weekly computed
     const weekly = computeWeeklyPivots(p.highs || [], p.lows || []);
     let weeklyHtml = '';
     if (weekly.highs.length || weekly.lows.length) {
@@ -872,9 +921,22 @@ function updateStatusBanner() {
   text.innerHTML = s.msg;
 }
 
+// ===== COUNTDOWN =====
+function startCountdown() {
+  if (countdownTimer) clearInterval(countdownTimer);
+  countdownTimer = setInterval(() => {
+    const elapsed = Date.now() - lastFetchTime;
+    const remaining = Math.max(0, REFRESH_INTERVAL_MS - elapsed);
+    const mins = Math.floor(remaining / 60000);
+    const secs = Math.floor((remaining % 60000) / 1000);
+    document.getElementById('countdown').textContent = `${mins}m ${secs}s`;
+  }, 1000);
+}
+
 // ===== MAIN =====
 async function loadAll() {
   try {
+    lastFetchTime = Date.now();
     const [nav, gate, whale] = await Promise.all([
       fetchJSON(ENDPOINTS.navigator),
       fetchJSON(ENDPOINTS.gate),
@@ -885,6 +947,7 @@ async function loadAll() {
     spotPrice = gate?.live_price || nav?.structure?.h1?.close || whale?.spot_price || null;
     render();
     updateStatusBanner();
+    startCountdown();
   } catch (e) {
     console.error(e);
     document.getElementById('grid').innerHTML = `<div class="card"><div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><p>Failed to load data. Check console.</p></div></div>`;
@@ -892,7 +955,7 @@ async function loadAll() {
 }
 
 // Auto-refresh
-setInterval(loadAll, 5 * 60 * 1000);
+setInterval(loadAll, REFRESH_INTERVAL_MS);
 loadAll();
 </script>
 </body>
