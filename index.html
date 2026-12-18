@@ -306,37 +306,33 @@
     .action-hint.wait { color: var(--neutral); }
 
     /* ===== VOLUME PROFILE CHART ===== */
-    .vp-chart { margin-top: 12px; }
-    .vp-chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.7rem; color: var(--text-muted); }
-    .vp-bar-wrap { position: relative; height: 36px; }
-    .vp-bar {
-      height: 100%;
-      border-radius: 6px;
-      background: var(--border);
-      position: relative;
-      overflow: visible;
-    }
-    .vp-segment {
-      position: absolute; top: 0; bottom: 0; border-radius: 6px;
-      transition: width 0.4s ease, left 0.4s ease;
-    }
-    .vp-val { background: linear-gradient(90deg, var(--support), var(--accent)); opacity: 0.9; }
-    .vp-poc-marker {
-      position: absolute; top: -2px; bottom: -2px; width: 3px;
-      background: var(--accent); border-radius: 2px; z-index: 2;
-      box-shadow: 0 0 8px var(--accent);
-    }
-    .vp-spot-marker {
-      position: absolute; top: -2px; bottom: -2px; width: 2px;
-      background: var(--info); border-radius: 1px; z-index: 3;
-    }
-    .vp-labels {
-      display: flex; justify-content: space-between; margin-top: 8px;
-      font-family: var(--font-mono); font-size: 0.65rem; color: var(--text-muted);
-    }
-    .vp-label { position: relative; }
-    .vp-label::before { content: ''; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); width: 1px; height: 6px; background: var(--border-light); }
-    .vp-spot-label { color: var(--info); font-weight: 600; }
+    .vp-chart { margin-top: 16px; }
+    .vp-chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .vp-chart-title { font-size: 0.7rem; color: var(--text-muted); font-weight: 500; }
+    .vp-chart-status { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.6rem; font-weight: 600; font-family: var(--font-mono); }
+    .vp-chart-status.inside { background: var(--support-weak); color: var(--support); }
+    .vp-chart-status.outside { background: var(--resist-weak); color: var(--resist); }
+
+    .vp-histogram { height: 120px; position: relative; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .vp-histogram-bins { display: flex; align-items: flex-end; height: 100%; padding: 8px; gap: 1px; }
+    .vp-bin { flex: 1; min-width: 2px; background: linear-gradient(180deg, var(--border), var(--border-light)); border-radius: 1px 1px 0 0; position: relative; transition: height 0.4s ease, background 0.3s ease; }
+    .vp-bin.val { background: linear-gradient(180deg, var(--support-weak), var(--support)); opacity: 0.85; }
+    .vp-bin.val.highlight { opacity: 1; box-shadow: 0 0 8px var(--support); }
+    .vp-bin.poc { background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+    .vp-bin-marker { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 0.55rem; color: var(--text-muted); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.2s; font-family: var(--font-mono); }
+    .vp-bin:hover .vp-bin-marker, .vp-bin.poc .vp-bin-marker { opacity: 1; }
+    .vp-bin.poc .vp-bin-marker { color: var(--accent); font-weight: 600; }
+    .vp-spot-line { position: absolute; top: 8px; bottom: 8px; width: 2px; background: var(--info); z-index: 10; pointer-events: none; }
+    .vp-spot-line::before { content: 'SPOT'; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 0.55rem; color: var(--info); font-weight: 600; font-family: var(--font-mono); white-space: nowrap; }
+
+    .vp-key-levels { display: flex; justify-content: space-between; margin-top: 10px; padding: 0 8px; }
+    .vp-key { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .vp-key-label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 600; font-family: var(--font-mono); }
+    .vp-key-price { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; }
+    .vp-key.val .vp-key-price { color: var(--support); }
+    .vp-key.poc .vp-key-price { color: var(--accent); }
+    .vp-key.vah .vp-key-price { color: var(--resist); }
+    .vp-key.spot .vp-key-price { color: var(--info); }
 
     /* ===== REGIME BADGE ===== */
     .regime-badge {
@@ -573,26 +569,45 @@ function vpChart(vp, spot) {
   const vah = vp.vah || Math.max(...bins.filter(b => b.v > maxVol*0.05).map(b => b.p));
   const val = vp.val || Math.min(...bins.filter(b => b.v > maxVol*0.05).map(b => b.p));
   const poc = vp.poc || bins.reduce((a,b) => b.v > a.v ? b : a).p;
-  const valPct = ((val - minP)/range*100).toFixed(1);
-  const vahPct = ((vah - minP)/range*100).toFixed(1);
-  const pocPct = ((poc - minP)/range*100).toFixed(1);
-  const spotPct = spot ? ((spot - minP)/range*100).toFixed(1) : null;
   const inVA = spot && spot >= val && spot <= vah;
+  const spotPct = spot ? ((spot - minP) / range * 100).toFixed(1) : null;
+  const valPct = ((val - minP) / range * 100).toFixed(1);
+  const vahPct = ((vah - minP) / range * 100).toFixed(1);
+  const pocPct = ((poc - minP) / range * 100).toFixed(1);
+
+  // Build histogram bins (limit to ~80 bins for performance)
+  const step = Math.max(1, Math.floor(bins.length / 80));
+  const histBins = [];
+  for (let i = 0; i < bins.length; i += step) {
+    const slice = bins.slice(i, i + step);
+    const totalVol = slice.reduce((s, b) => s + b.v, 0);
+    const avgPrice = slice.reduce((s, b) => s + b.p, 0) / slice.length;
+    const pct = ((avgPrice - minP) / range * 100);
+    const isInVA = avgPrice >= val && avgPrice <= vah;
+    const isPOC = Math.abs(avgPrice - poc) < (range * 0.005);
+    histBins.push({ height: (totalVol / maxVol) * 100, pct, isInVA, isPOC, price: avgPrice });
+  }
+
+  const binsHtml = histBins.map((b, idx) => `
+    <div class="vp-bin ${b.isInVA ? 'val' : ''} ${b.isPOC ? 'poc' : ''}" style="height:${b.height}%; left:${b.pct}%">
+      <span class="vp-bin-marker">${b.isPOC ? 'POC' : ''}${fmtPrice(b.price)}</span>
+    </div>
+  `).join('');
 
   return `<div class="vp-chart">
-    <div class="vp-chart-header"><span>Volume Profile (30d, 1h bars, 70% VA)</span><span class="tooltip" data-tip="${inVA ? 'Price inside Value Area' : 'Price outside Value Area'}">${inVA ? '● Inside VA' : '○ Outside VA'}</span></div>
-    <div class="vp-bar-wrap">
-      <div class="vp-bar">
-        <div class="vp-segment vp-val" style="left:${valPct}%; width:${(vahPct - valPct).toFixed(1)}%"></div>
-        ${spot ? `<div class="vp-spot-marker" style="left:${spotPct}%"></div>` : ''}
-        <div class="vp-poc-marker" style="left:${pocPct}%"></div>
-      </div>
+    <div class="vp-chart-header">
+      <span class="vp-chart-title">Volume Profile (30d, 1h bars, 70% VA)</span>
+      <span class="vp-chart-status ${inVA ? 'inside' : 'outside'}">${inVA ? '● Inside Value Area' : '○ Outside Value Area'}</span>
     </div>
-    <div class="vp-labels">
-      <span class="vp-label" style="left:${valPct}%">VAL ${fmtPrice(val)}</span>
-      <span class="vp-label vp-spot-label" style="left:${pocPct}%">POC ${fmtPrice(poc)}</span>
-      <span class="vp-label" style="left:${vahPct}%">VAH ${fmtPrice(vah)}</span>
-      ${spot ? `<span class="vp-label vp-spot-label" style="left:${spotPct}%">Spot ${fmtPrice(spot)}</span>` : ''}
+    <div class="vp-histogram">
+      <div class="vp-histogram-bins">${binsHtml}</div>
+      ${spot ? `<div class="vp-spot-line" style="left:${spotPct}%"></div>` : ''}
+    </div>
+    <div class="vp-key-levels">
+      <div class="vp-key val"><span class="vp-key-label">VAL</span><span class="vp-key-price">${fmtPrice(val)}</span></div>
+      <div class="vp-key poc"><span class="vp-key-label">POC</span><span class="vp-key-price">${fmtPrice(poc)}</span></div>
+      <div class="vp-key vah"><span class="vp-key-label">VAH</span><span class="vp-key-price">${fmtPrice(vah)}</span></div>
+      ${spot ? `<div class="vp-key spot"><span class="vp-key-label">SPOT</span><span class="vp-key-price">${fmtPrice(spot)}</span></div>` : ''}
     </div>
   </div>`;
 }
