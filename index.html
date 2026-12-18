@@ -4,446 +4,896 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BTC S/R Band Levels Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #0a0e14;
-      --bg-elevated: #111820;
-      --border: #1e2a38;
-      --text: #e8ecf1;
-      --text-dim: #8b98a5;
+      --bg: #080c11;
+      --bg-elevated: #0e141b;
+      --bg-card: #111922;
+      --border: #1d2a38;
+      --border-light: #2a3d4f;
+      --text: #e4e9ef;
+      --text-secondary: #9ab0c0;
+      --text-muted: #6b7f8f;
       --accent: #00d4aa;
-      --accent-dim: #00b896;
-      --resist: #ff6b6b;
-      --resist-dim: #e85555;
-      --support: #4ecdc4;
-      --support-dim: #3dbdb4;
-      --warn: #ffd93d;
-      --danger: #ff4757;
-      --mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+      --accent-weak: rgba(0, 212, 170, 0.12);
+      --resist: #ff5c5c;
+      --resist-weak: rgba(255, 92, 92, 0.12);
+      --support: #3ddbd0;
+      --support-weak: rgba(61, 219, 208, 0.12);
+      --floor: #ff4757;
+      --floor-weak: rgba(255, 71, 87, 0.12);
+      --neutral: #ffd93d;
+      --neutral-weak: rgba(255, 217, 61, 0.12);
+      --decision: #00d4aa;
+      --decision-weak: rgba(0, 212, 170, 0.12);
+      --info: #5a9fff;
+      --info-weak: rgba(90, 159, 255, 0.12);
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow: 0 4px 24px rgba(0,0,0,0.35);
+      --shadow-sm: 0 2px 8px rgba(0,0,0,0.25);
+      --transition: 180ms ease;
     }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f5f7fa;
+        --bg-elevated: #ffffff;
+        --bg-card: #ffffff;
+        --border: #e1e6eb;
+        --border-light: #d0d8e0;
+        --text: #1a222c;
+        --text-secondary: #4a5a6a;
+        --text-muted: #7a8a9a;
+        --accent-weak: rgba(0, 180, 145, 0.1);
+        --resist-weak: rgba(255, 92, 92, 0.1);
+        --support-weak: rgba(61, 219, 208, 0.1);
+        --floor-weak: rgba(255, 71, 87, 0.1);
+        --neutral-weak: rgba(255, 200, 0, 0.15);
+        --decision-weak: rgba(0, 180, 145, 0.1);
+        --info-weak: rgba(90, 159, 255, 0.1);
+        --shadow: 0 4px 24px rgba(0,0,0,0.08);
+        --shadow-sm: 0 2px 8px rgba(0,0,0,0.05);
+      }
+    }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-family: var(--font-ui);
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.6;
       min-height: 100vh;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 1100px; margin: 0 auto; padding: 20px 16px; }
+
+    .app {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+    }
+
+    /* ===== HEADER ===== */
     header {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 16px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      position: relative;
     }
-    h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
-    .meta { font-family: var(--mono); font-size: 0.75rem; color: var(--text-dim); }
-    .meta span { margin-left: 12px; }
-    .grid { display: grid; gap: 16px; }
-    @media (min-width: 700px) { .grid { grid-template-columns: 1fr 1fr; } }
-    @media (min-width: 1100px) { .grid { grid-template-columns: repeat(3, 1fr); } }
-    .card {
-      background: var(--bg-elevated);
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border-light), transparent);
+    }
+
+    .header-left { display: flex; flex-direction: column; gap: 4px; }
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text);
+    }
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .header-right { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .spot-display {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      padding: 10px 16px;
+      background: var(--bg-card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-      transition: border-color 0.2s;
+      border-radius: var(--radius);
+      min-width: 180px;
     }
-    .card:hover { border-color: #2a3a4a; }
+    .spot-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 600; }
+    .spot-price { font-family: var(--font-mono); font-size: 1.35rem; font-weight: 600; color: var(--accent); }
+    .spot-change { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 500; }
+    .spot-change.positive { color: var(--support); }
+    .spot-change.negative { color: var(--resist); }
+    .last-update { font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono); text-align: right; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 0.8rem;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .btn:hover { border-color: var(--border-light); background: var(--bg-elevated); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+    .btn.primary:hover { filter: brightness(1.1); }
+    .btn-icon { width: 16px; height: 16px; flex-shrink: 0; }
+
+    /* ===== STATUS BANNER ===== */
+    .status-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--decision-weak);
+      border: 1px solid rgba(0, 212, 170, 0.3);
+      border-radius: var(--radius);
+      margin-bottom: 24px;
+      font-size: 0.85rem;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-family: var(--font-mono);
+      flex-shrink: 0;
+    }
+    .status-wait { background: var(--neutral-weak); color: #c8a800; border: 1px solid rgba(255,217,61,0.4); }
+    .status-resist { background: var(--resist-weak); color: var(--resist); border: 1px solid rgba(255,92,92,0.4); }
+    .status-support { background: var(--support-weak); color: var(--support); border: 1px solid rgba(61,219,208,0.4); }
+    .status-trim { background: var(--floor-weak); color: var(--floor); border: 1px solid rgba(255,71,87,0.4); }
+    .status-banner.inactive { background: var(--bg-card); border-color: var(--border); }
+    .status-banner.inactive .status-badge { background: var(--bg-elevated); color: var(--text-secondary); border-color: var(--border); }
+    .status-text { flex: 1; color: var(--text-secondary); line-height: 1.5; }
+    .status-text strong { color: var(--text); }
+
+    /* ===== QUICK LEGEND ===== */
+    .quick-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      padding: 12px 16px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      font-size: 0.75rem;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .legend-item.k-resist .legend-dot { background: var(--resist); }
+    .legend-item.k-support .legend-dot { background: var(--support); }
+    .legend-item.k-floor .legend-dot { background: var(--floor); }
+    .legend-item.k-neutral .legend-dot { background: var(--neutral); }
+    .legend-item.k-decision .legend-dot { background: var(--decision); }
+
+    /* ===== GRID ===== */
+    .grid { display: grid; gap: 16px; }
+    @media (min-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 960px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 1200px) { .grid { grid-template-columns: 1.2fr 1fr 1fr; } }
+
+    /* Decision card gets priority placement */
+    .card.decision { grid-column: 1 / -1; }
+    @media (min-width: 960px) { .card.decision { grid-column: span 3; } }
+
+    /* ===== CARD ===== */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .card:hover { border-color: var(--border-light); box-shadow: var(--shadow-sm); }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title-row { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+    .card-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
     .card-title {
-      display: flex; align-items: center; gap: 8px;
-      font-size: 0.8rem; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.05em; color: var(--text-dim); margin-bottom: 16px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .card-title .dot { width: 8px; height: 8px; border-radius: 50%; }
-    .dot-resist { background: var(--resist); }
-    .dot-support { background: var(--support); }
-    .dot-neutral { background: var(--warn); }
-    .dot-floor { background: var(--danger); }
-    .dot-decision { background: var(--accent); }
+    .timeframe-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge-decision { background: var(--decision-weak); color: var(--decision); border: 1px solid rgba(0,212,170,0.3); }
+    .badge-4h { background: var(--info-weak); color: var(--info); border: 1px solid rgba(90,159,255,0.3); }
+    .badge-1d { background: var(--resist-weak); color: var(--resist); border: 1px solid rgba(255,92,92,0.3); }
+    .badge-1w { background: var(--neutral-weak); color: #c8a800; border: 1px solid rgba(255,217,61,0.3); }
+    .badge-vp { background: var(--support-weak); color: var(--support); border: 1px solid rgba(61,219,208,0.3); }
+
+    .card-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px; height: 32px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .icon-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-weak); }
+    .icon-btn svg { width: 16px; height: 16px; }
+
+    .card-body { padding: 16px 18px; }
+
+    /* ===== LEVEL ROW ===== */
     .level-row {
-      display: grid; grid-template-columns: 1fr auto auto; gap: 12px 16px;
-      padding: 10px 0; border-bottom: 1px solid var(--border);
-      font-family: var(--mono); font-size: 0.85rem;
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 12px 16px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      align-items: center;
     }
     .level-row:last-child { border-bottom: none; }
-    .level-label { color: var(--text-dim); white-space: nowrap; }
-    .level-price { font-weight: 600; text-align: right; }
-    .level-dist { font-size: 0.75rem; color: var(--text-dim); text-align: right; min-width: 55px; }
+    .level-row.clickable { cursor: pointer; }
+    .level-row.clickable:hover { background: var(--bg-elevated); margin: 0 -12px; padding: 10px 12px; border-radius: var(--radius-sm); }
+
+    .level-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .level-label { color: var(--text-secondary); font-size: 0.78rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .level-meta { font-size: 0.65rem; color: var(--text-muted); white-space: nowrap; }
+
+    .level-price { font-weight: 600; font-size: 0.9rem; text-align: right; white-space: nowrap; }
+    .level-dist { font-size: 0.7rem; color: var(--text-muted); text-align: right; white-space: nowrap; min-width: 55px; }
+
     .level-row.resist .level-price { color: var(--resist); }
     .level-row.support .level-price { color: var(--support); }
-    .level-row.floor .level-price { color: var(--danger); }
-    .level-row.neutral .level-price { color: var(--warn); }
-    .band-status {
-      display: inline-block; padding: 4px 10px; border-radius: 999px;
-      font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.03em; font-family: var(--mono);
+    .level-row.floor .level-price { color: var(--floor); }
+    .level-row.neutral .level-price { color: var(--neutral); }
+    .level-row.decision .level-price { color: var(--decision); }
+
+    .level-row .action-hint {
+      grid-column: 1 / -1;
+      font-family: var(--font-ui);
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      padding-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
-    .band-wait { background: rgba(255,217,61,0.15); color: var(--warn); border: 1px solid rgba(255,217,61,0.3); }
-    .band-resist { background: rgba(255,107,107,0.15); color: var(--resist); border: 1px solid rgba(255,107,107,0.3); }
-    .band-support { background: rgba(78,205,196,0.15); color: var(--support); border: 1px solid rgba(78,205,196,0.3); }
-    .band-trim { background: rgba(255,71,87,0.15); color: var(--danger); border: 1px solid rgba(255,71,87,0.3); }
+    .action-hint.allow { color: var(--support); }
+    .action-hint.block { color: var(--resist); }
+    .action-hint.wait { color: var(--neutral); }
+
+    /* ===== VOLUME PROFILE CHART ===== */
+    .vp-chart { margin-top: 12px; }
+    .vp-chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.7rem; color: var(--text-muted); }
+    .vp-bar-wrap { position: relative; height: 36px; }
     .vp-bar {
-      height: 6px; border-radius: 3px; background: var(--border);
-      margin: 8px 0; position: relative; overflow: hidden;
+      height: 100%;
+      border-radius: 6px;
+      background: var(--border);
+      position: relative;
+      overflow: visible;
     }
     .vp-segment {
-      position: absolute; top: 0; bottom: 0; border-radius: 3px;
-      transition: width 0.3s ease;
+      position: absolute; top: 0; bottom: 0; border-radius: 6px;
+      transition: width 0.4s ease, left 0.4s ease;
     }
-    .vp-val { background: linear-gradient(90deg, var(--support-dim), var(--support)); }
-    .vp-poc { background: var(--accent); width: 4px; }
-    .vp-price-marker {
-      position: absolute; top: -18px; font-size: 0.6rem; color: var(--text-dim);
-      font-family: var(--mono); transform: translateX(-50%); white-space: nowrap;
+    .vp-val { background: linear-gradient(90deg, var(--support), var(--accent)); opacity: 0.9; }
+    .vp-poc-marker {
+      position: absolute; top: -2px; bottom: -2px; width: 3px;
+      background: var(--accent); border-radius: 2px; z-index: 2;
+      box-shadow: 0 0 8px var(--accent);
     }
-    .source-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
-    .source-links a {
-      font-size: 0.7rem; color: var(--text-dim); text-decoration: none;
-      font-family: var(--mono); padding: 4px 8px; border: 1px solid var(--border);
-      border-radius: 4px; transition: all 0.2s;
+    .vp-spot-marker {
+      position: absolute; top: -2px; bottom: -2px; width: 2px;
+      background: var(--info); border-radius: 1px; z-index: 3;
     }
-    .source-links a:hover { color: var(--accent); border-color: var(--accent); }
-    .loading { opacity: 0.5; pointer-events: none; }
-    .error { color: var(--danger); font-size: 0.8rem; padding: 12px; }
-    .spot-price {
-      font-family: var(--mono); font-size: 1.25rem; font-weight: 600;
-      color: var(--accent); margin: 8px 0 16px;
+    .vp-labels {
+      display: flex; justify-content: space-between; margin-top: 8px;
+      font-family: var(--font-mono); font-size: 0.65rem; color: var(--text-muted);
     }
-    .section-divider {
-      height: 1px; background: linear-gradient(90deg, transparent, var(--border), transparent);
-      margin: 8px 0 16px;
+    .vp-label { position: relative; }
+    .vp-label::before { content: ''; position: absolute; top: -8px; left: 50%; transform: translateX(-50%); width: 1px; height: 6px; background: var(--border-light); }
+    .vp-spot-label { color: var(--info); font-weight: 600; }
+
+    /* ===== REGIME BADGE ===== */
+    .regime-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
     }
-    .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.65rem; color: var(--text-dim); }
-    .legend-item { display: flex; align-items: center; gap: 6px; }
-    .legend-dot { width: 6px; height: 6px; border-radius: 50%; }
-    .timeframe-badge {
-      display: inline-block; padding: 2px 8px; border-radius: 4px;
-      font-size: 0.65rem; font-weight: 600; font-family: var(--mono);
-      background: rgba(255,217,61,0.15); color: var(--warn); border: 1px solid rgba(255,217,61,0.3);
-      margin-left: 8px;
+    .regime-markdown { color: var(--resist); border-color: rgba(255,92,92,0.3); background: var(--resist-weak); }
+    .regime-cascade { color: var(--floor); border-color: rgba(255,71,87,0.3); background: var(--floor-weak); }
+    .regime-accumulation { color: var(--support); border-color: rgba(61,219,208,0.3); background: var(--support-weak); }
+    .regime-markup { color: var(--accent); border-color: rgba(0,212,170,0.3); background: var(--accent-weak); }
+    .regime-neutral { color: var(--neutral); border-color: rgba(255,217,61,0.3); background: var(--neutral-weak); }
+
+    /* ===== COLLAPSIBLE ===== */
+    .collapsible { border-top: 1px solid var(--border); margin-top: 8px; }
+    .collapsible summary {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 4px; cursor: pointer; font-size: 0.75rem; color: var(--text-secondary);
+      font-weight: 500; list-style: none; user-select: none;
     }
-    @media (max-width: 600px) {
-      .level-row { grid-template-columns: 1fr auto; gap: 8px; font-size: 0.8rem; }
-      .level-dist { display: none; }
+    .collapsible summary::-webkit-details-marker { display: none; }
+    .collapsible summary::after { content: ''; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--text-muted); transition: transform var(--transition); flex-shrink: 0; }
+    .collapsible[open] summary::after { transform: rotate(180deg); }
+    .collapsible-content { padding-top: 8px; animation: slideDown 200ms ease; }
+    @keyframes slideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ===== EMPTY STATE ===== */
+    .empty-state { text-align: center; padding: 32px 16px; color: var(--text-muted); }
+    .empty-state svg { width: 48px; height: 48px; margin-bottom: 12px; opacity: 0.5; }
+    .empty-state p { font-size: 0.85rem; }
+
+    /* ===== FOOTER ===== */
+    footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border); text-align: center; font-size: 0.7rem; color: var(--text-muted); font-family: var(--font-mono); }
+    .footer-links { display: flex; justify-content: center; gap: 16px; margin-top: 8px; flex-wrap: wrap; }
+    .footer-links a { color: var(--text-secondary); text-decoration: none; transition: color var(--transition); }
+    .footer-links a:hover { color: var(--accent); }
+
+    /* ===== TOOLTIP ===== */
+    .tooltip { position: relative; cursor: help; }
+    .tooltip::after {
+      content: attr(data-tip);
+      position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%);
+      padding: 8px 12px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); font-size: 0.7rem; color: var(--text);
+      white-space: nowrap; z-index: 100; opacity: 0; visibility: hidden;
+      transition: all var(--transition); pointer-events: none;
+      box-shadow: var(--shadow); font-family: var(--font-ui); line-height: 1.4;
+    }
+    .tooltip::before { content: ''; position: absolute; bottom: 110%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--border); opacity: 0; visibility: hidden; transition: all var(--transition); }
+    .tooltip:hover::after, .tooltip:hover::before { opacity: 1; visibility: visible; }
+
+    /* ===== REDUCED MOTION ===== */
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+    /* ===== PRINT ===== */
+    @media print {
+      header, .status-banner, .quick-legend, .card-actions, footer, .btn { display: none !important; }
+      .card { break-inside: avoid; border: 1px solid #ccc; box-shadow: none; }
+      body { background: white; color: black; }
+      .level-row.resist .level-price { color: #c00 !important; -webkit-print-color-adjust: exact; }
+      .level-row.support .level-price { color: #080 !important; -webkit-print-color-adjust: exact; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="app">
     <header>
-      <h1>BTC S/R Band Levels</h1>
-      <div class="meta">
-        <span id="lastUpdate">Loading...</span>
-        <span id="spotPrice" class="spot-price">—</span>
+      <div class="header-left">
+        <h1>BTC S/R Band Levels</h1>
+        <p class="subtitle">Decision-grade support &amp; resistance across timeframes — from your pipelines</p>
+      </div>
+      <div class="header-right">
+        <div class="spot-display">
+          <span class="spot-label">Live Spot</span>
+          <span class="spot-price" id="spotPrice">—</span>
+          <span class="spot-change" id="spotChange">—</span>
+        </div>
+        <div class="last-update" id="lastUpdate">Loading…</div>
+        <button class="btn" onclick="location.reload()" title="Refresh now">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Refresh
+        </button>
+        <button class="btn primary" onclick="window.print()" title="Print / Save as PDF">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print
+        </button>
       </div>
     </header>
 
-    <div class="legend">
-      <div class="legend-item"><span class="legend-dot dot-resist"></span> Resistance</div>
-      <div class="legend-item"><span class="legend-dot dot-support"></span> Support</div>
-      <div class="legend-item"><span class="legend-dot dot-floor"></span> Floor / Invalidation</div>
-      <div class="legend-item"><span class="legend-dot dot-neutral"></span> Volume Profile</div>
-      <div class="legend-item"><span class="legend-dot dot-decision"></span> Decision Layer</div>
+    <!-- STATUS BANNER -->
+    <div class="status-banner" id="statusBanner" role="status" aria-live="polite">
+      <span class="status-badge" id="statusBadge">WAIT</span>
+      <div class="status-text" id="statusText">Loading GATE decision…</div>
     </div>
 
+    <!-- QUICK LEGEND -->
+    <div class="quick-legend" aria-label="Color legend">
+      <span class="legend-item k-decision"><span class="legend-dot"></span>Decision Layer</span>
+      <span class="legend-item k-resist"><span class="legend-dot"></span>Resistance</span>
+      <span class="legend-item k-support"><span class="legend-dot"></span>Support</span>
+      <span class="legend-item k-floor"><span class="legend-dot"></span>Floor / Invalidation</span>
+      <span class="legend-item k-neutral"><span class="legend-dot"></span>Volume Profile</span>
+    </div>
+
+    <!-- GRID -->
     <div class="grid" id="grid">
       <!-- Cards injected here -->
     </div>
 
-    <div class="source-links" id="sources"></div>
+    <!-- SOURCES -->
+    <footer>
+      <div>Data: <span id="srcNavigator">Navigator</span> · <span id="srcGate">GATE</span> · <span id="srcWhale">Whale Board</span></div>
+      <div class="footer-links">
+        <a href="https://aikeluargalee-tech.github.io/BTC-AI-Navigator/metrics.json" target="_blank" rel="noopener">Navigator JSON</a>
+        <a href="https://aikeluargalee-tech.github.io/BTC-GATE-Protocol/pack.json" target="_blank" rel="noopener">GATE JSON</a>
+        <a href="https://aikeluargalee-tech.github.io/btc-whale-flow-board/data/board_state.json" target="_blank" rel="noopener">Whale Board JSON</a>
+        <a href="https://github.com/aikeluargalee-tech/btc-sr-dashboard" target="_blank" rel="noopener">Repo</a>
+      </div>
+    </footer>
   </div>
 
 <script>
-// Endpoints
+// ===== CONFIG =====
 const ENDPOINTS = {
   navigator: 'https://aikeluargalee-tech.github.io/BTC-AI-Navigator/metrics.json',
   gate: 'https://aikeluargalee-tech.github.io/BTC-GATE-Protocol/pack.json',
   whale: 'https://aikeluargalee-tech.github.io/btc-whale-flow-board/data/board_state.json'
 };
 
+const UA = 'btc-sr-dashboard/2.0';
+
+// ===== STATE =====
 let spotPrice = null;
-let navigatorData = null;
-let gateData = null;
-let whaleData = null;
+let spotPrev = null;
+let navigatorData = null, gateData = null, whaleData = null;
 
-async function fetchAll() {
+// ===== UTIL =====
+async function fetchJSON(url) {
   try {
-    const [nav, gate, whale] = await Promise.all([
-      fetch(ENDPOINTS.navigator).then(r => r.json()).catch(() => null),
-      fetch(ENDPOINTS.gate).then(r => r.json()).catch(() => null),
-      fetch(ENDPOINTS.whale).then(r => r.json()).catch(() => null)
-    ]);
-    navigatorData = nav;
-    gateData = gate;
-    whaleData = whale;
-
-    spotPrice = gate?.live_price || nav?.structure?.h1?.close || whale?.spot_price || null;
-    render();
+    const res = await fetch(url, { headers: { 'User-Agent': UA } });
+    if (!res.ok) throw new Error(res.status);
+    return await res.json();
   } catch (e) {
-    document.getElementById('grid').innerHTML = `<div class="error">Failed to load: ${e.message}</div>`;
+    console.warn('Fetch failed:', url, e);
+    return null;
   }
 }
+function fmtPrice(p) { if (p == null) return '—'; return '$' + p.toLocaleString(undefined, { minimumFractionDigits: p >= 1000 ? 0 : 2, maximumFractionDigits: 2 }); }
+function fmtDist(p, s) { if (p == null || !s) return '—'; return ((p - s) / s * 100).toFixed(2) + '%'; }
+function fmtDistClass(p, s) { if (p == null || !s) return ''; return p > s ? 'positive' : p < s ? 'negative' : ''; }
+function tsToDate(ts) { if (!ts) return '—'; return new Date(ts * 1000).toISOString().split('T')[0]; }
+function tsToTime(ts) { if (!ts) return '—'; return new Date(ts * 1000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }); }
 
-function fmtPrice(p) {
-  if (p == null) return '—';
-  return '$' + p.toLocaleString(undefined, {minimumFractionDigits: p >= 1000 ? 0 : 2, maximumFractionDigits: 2});
-}
-
-function fmtDist(p, spot) {
-  if (p == null || !spot) return '—';
-  const d = ((p - spot) / spot * 100).toFixed(2);
-  return (d > 0 ? '+' : '') + d + '%';
-}
-
-function tsToDate(ts) {
-  if (!ts) return '—';
-  const d = new Date(ts * 1000);
-  return d.toISOString().split('T')[0];
-}
-
-function createCard(title, dotClass, rows, bandStatus = null, extra = '', badge = '') {
-  let html = `<div class="card"><div class="card-title"><span class="dot ${dotClass}"></span>${title}${badge}</div>`;
-  if (bandStatus) {
-    const cls = bandStatus.toLowerCase().replace('_', '-');
-    html += `<div style="margin-bottom:12px"><span class="band-status band-${cls}">${bandStatus}</span></div>`;
+// ===== WEEKLY COMPUTATION =====
+function computeWeeklyPivots(dailyHighs, dailyLows) {
+  if (!dailyHighs?.length || !dailyLows?.length) return { highs: [], lows: [] };
+  const weekly = new Map();
+  for (const p of [...dailyHighs, ...dailyLows]) {
+    const dt = new Date(p.ts * 1000);
+    const day = dt.getUTCDay(); // 0=Sun
+    const diff = (day + 6) % 7; // days to Monday
+    const monday = new Date(dt); monday.setUTCHours(0,0,0,0); monday.setUTCDate(dt.getUTCDate() - diff);
+    const key = monday.getTime();
+    if (!weekly.has(key)) weekly.set(key, { high: -Infinity, low: Infinity, ts: key / 1000 });
+    const w = weekly.get(key);
+    w.high = Math.max(w.high, p.price); w.low = Math.min(w.low, p.price);
   }
-  rows.forEach(r => {
-    const cls = r.class || '';
-    html += `<div class="level-row ${cls}">
-      <span class="level-label">${r.label}</span>
-      <span class="level-price">${r.price}</span>
-      <span class="level-dist">${r.dist}</span>
-    </div>`;
-  });
-  if (extra) html += `<div class="section-divider"></div>${extra}`;
-  html += '</div>';
-  return html;
+  const weeks = [...weekly.values()].sort((a,b) => a.ts - b.ts);
+  if (weeks.length < 7) return { highs: [], lows: [] };
+  const highs = [], lows = [];
+  for (let i = 3; i < weeks.length - 3; i++) {
+    const c = weeks[i];
+    let isH = true, isL = true;
+    for (let j = i-3; j <= i+3; j++) if (j !== i) { if (weeks[j].high >= c.high) isH = false; if (weeks[j].low <= c.low) isL = false; }
+    if (isH) highs.push({ price: c.high, ts: c.ts });
+    if (isL) lows.push({ price: c.low, ts: c.ts });
+  }
+  return { highs, lows };
 }
 
-function renderVPChart(vp, spot) {
-  if (!vp || !vp.bins || !vp.bins.length) return '';
+// ===== RENDER HELPERS =====
+function badgeHtml(label, variant) { return `<span class="timeframe-badge badge-${variant}">${label}</span>`; }
+function dotHtml(variant) { return `<span class="card-dot" style="background: var(--${variant})"></span>`; }
+
+function levelRow({ type, label, meta, price, dist, distClass, actionHint, clickable = false }) {
+  const cls = ['level-row', type, clickable ? 'clickable' : ''].filter(Boolean).join(' ');
+  const priceHtml = `<span class="level-price">${fmtPrice(price)}</span>`;
+  const distHtml = `<span class="level-dist ${distClass}">${dist}</span>`;
+  const actionHtml = actionHint ? `<div class="action-hint ${actionHint.type}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0">${actionHint.icon}</svg>${actionHint.text}</div>` : '';
+  return `<div class="${cls}"${clickable ? ' tabindex="0" role="button" aria-label="' + label + '"' : ''}>
+    <div class="level-main">
+      <span class="level-label">${label}</span>
+      ${meta ? `<span class="level-meta">${meta}</span>` : ''}
+    </div>
+    ${priceHtml}${distHtml}${actionHtml}
+  </div>`;
+}
+
+function vpChart(vp, spot) {
+  if (!vp?.bins?.length) return '';
   const bins = vp.bins;
   const maxVol = Math.max(...bins.map(b => b.v));
-  const minPrice = bins[0].p;
-  const maxPrice = bins[bins.length - 1].p;
-  const range = maxPrice - minPrice;
+  const minP = bins[0].p, maxP = bins[bins.length-1].p, range = maxP - minP;
+  const vah = vp.vah || Math.max(...bins.filter(b => b.v > maxVol*0.05).map(b => b.p));
+  const val = vp.val || Math.min(...bins.filter(b => b.v > maxVol*0.05).map(b => b.p));
+  const poc = vp.poc || bins.reduce((a,b) => b.v > a.v ? b : a).p;
+  const valPct = ((val - minP)/range*100).toFixed(1);
+  const vahPct = ((vah - minP)/range*100).toFixed(1);
+  const pocPct = ((poc - minP)/range*100).toFixed(1);
+  const spotPct = spot ? ((spot - minP)/range*100).toFixed(1) : null;
+  const inVA = spot && spot >= val && spot <= vah;
 
-  const vah = vp.vah || Math.max(...bins.filter(b => b.v > maxVol * 0.05).map(b => b.p));
-  const val = vp.val || Math.min(...bins.filter(b => b.v > maxVol * 0.05).map(b => b.p));
-  const poc = vp.poc || bins.reduce((a, b) => b.v > a.v ? b : a).p;
-
-  const valPct = ((val - minPrice) / range * 100).toFixed(1);
-  const vahPct = ((vah - minPrice) / range * 100).toFixed(1);
-  const pocPct = ((poc - minPrice) / range * 100).toFixed(1);
-  const spotPct = spot ? ((spot - minPrice) / range * 100).toFixed(1) : null;
-
-  return `
-    <div style="margin-top:8px">
+  return `<div class="vp-chart">
+    <div class="vp-chart-header"><span>Volume Profile (30d, 1h bars, 70% VA)</span><span class="tooltip" data-tip="${inVA ? 'Price inside Value Area' : 'Price outside Value Area'}">${inVA ? '● Inside VA' : '○ Outside VA'}</span></div>
+    <div class="vp-bar-wrap">
       <div class="vp-bar">
-        <div class="vp-segment vp-val" style="left:${valPct}%; width:${vahPct - valPct}%"></div>
-        ${spot ? `<div class="vp-segment vp-poc" style="left:${spotPct}%"></div>` : ''}
-        <div class="vp-price-marker" style="left:${valPct}%">VAL ${fmtPrice(val)}</div>
-        <div class="vp-price-marker" style="left:${pocPct}%">POC ${fmtPrice(poc)}</div>
-        <div class="vp-price-marker" style="left:${vahPct}%">VAH ${fmtPrice(vah)}</div>
-        ${spot ? `<div class="vp-price-marker" style="left:${spotPct}%; color:var(--accent); top:-30px">▼ SPOT ${fmtPrice(spot)}</div>` : ''}
-      </div>
-      <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--text-dim); font-family:var(--mono)">
-        <span>VAL ${fmtPrice(val)}</span>
-        <span>POC ${fmtPrice(poc)}</span>
-        <span>VAH ${fmtPrice(vah)}</span>
+        <div class="vp-segment vp-val" style="left:${valPct}%; width:${(vahPct - valPct).toFixed(1)}%"></div>
+        ${spot ? `<div class="vp-spot-marker" style="left:${spotPct}%"></div>` : ''}
+        <div class="vp-poc-marker" style="left:${pocPct}%"></div>
       </div>
     </div>
-  `;
+    <div class="vp-labels">
+      <span class="vp-label" style="left:${valPct}%">VAL ${fmtPrice(val)}</span>
+      <span class="vp-label vp-spot-label" style="left:${pocPct}%">POC ${fmtPrice(poc)}</span>
+      <span class="vp-label" style="left:${vahPct}%">VAH ${fmtPrice(vah)}</span>
+      ${spot ? `<span class="vp-label vp-spot-label" style="left:${spotPct}%">Spot ${fmtPrice(spot)}</span>` : ''}
+    </div>
+  </div>`;
 }
 
-// Compute weekly pivots from daily data (7-bar fractal on weekly)
-function computeWeeklyPivots(dailyPivots) {
-  if (!dailyPivots?.highs || !dailyPivots?.lows) return { highs: [], lows: [] };
-  
-  // Build weekly candles from daily highs/lows
-  // Group by week (Monday UTC)
-  const weeklyMap = new Map();
-  
-  [...dailyPivots.highs, ...dailyPivots.lows].forEach(p => {
-    const date = new Date(p.ts * 1000);
-    const weekStart = new Date(date);
-    weekStart.setUTCDate(date.getUTCDate() - date.getUTCDay()); // Monday
-    weekStart.setUTCHours(0,0,0,0);
-    const weekKey = weekStart.getTime() / 1000;
-    
-    if (!weeklyMap.has(weekKey)) {
-      weeklyMap.set(weekKey, { high: -Infinity, low: Infinity, ts: weekKey });
-    }
-    const w = weeklyMap.get(weekKey);
-    w.high = Math.max(w.high, p.price);
-    w.low = Math.min(w.low, p.price);
-  });
-  
-  const weeks = Array.from(weeklyMap.values()).sort((a, b) => a.ts - b.ts);
-  if (weeks.length < 7) return { highs: [], lows: [] };
-  
-  // 7-bar fractal on weekly (L=3, R=3)
-  const weeklyHighs = [];
-  const weeklyLows = [];
-  
-  for (let i = 3; i < weeks.length - 3; i++) {
-    const curr = weeks[i];
-    let isHigh = true, isLow = true;
-    for (let j = i - 3; j <= i + 3; j++) {
-      if (j === i) continue;
-      if (weeks[j].high >= curr.high) isHigh = false;
-      if (weeks[j].low <= curr.low) isLow = false;
-    }
-    if (isHigh) weeklyHighs.push({ price: curr.high, ts: curr.ts });
-    if (isLow) weeklyLows.push({ price: curr.low, ts: curr.ts });
-  }
-  
-  return { highs: weeklyHighs, lows: weeklyLows };
+function regimeBadge(regime) {
+  const map = { markdown: 'markdown', cascade: 'cascade', accumulation: 'accumulation', markup: 'markup', neutral: 'neutral' };
+  const cls = map[regime?.toLowerCase()] || 'neutral';
+  const label = regime || 'Unknown';
+  return `<span class="regime-badge regime-${cls}">${label}</span>`;
 }
 
+// ===== MAIN RENDER =====
 function render() {
   const grid = document.getElementById('grid');
   const cards = [];
 
-  // ===== GATE ANCHORS (Decision Layer) =====
-  if (gateData?.anchors) {
-    const a = gateData.anchors;
-    const rows = [];
-    if (a.resistance?.price) rows.push({ label: 'Resistance (Observed)', price: fmtPrice(a.resistance.price), dist: fmtDist(a.resistance.price, spotPrice), class: 'resist' });
-    if (a.support?.price) rows.push({ label: 'Support (Observed)', price: fmtPrice(a.support.price), dist: fmtDist(a.support.price, spotPrice), class: 'support' });
-    else rows.push({ label: 'Support', price: 'null', dist: '—', class: 'support' });
-    if (a.invalidation?.price) rows.push({ label: 'Invalidation (Floor)', price: fmtPrice(a.invalidation.price), dist: fmtDist(a.invalidation.price, spotPrice), class: 'floor' });
-    cards.push(createCard('GATE Anchors', 'dot-decision', rows, gateData.layer_a?.band_status, '', '<span class="timeframe-badge">DECISION</span>'));
+  // Spot & timestamp
+  document.getElementById('spotPrice').textContent = fmtPrice(spotPrice);
+  if (spotPrice && spotPrev) {
+    const chg = ((spotPrice - spotPrev) / spotPrev * 100).toFixed(2);
+    const el = document.getElementById('spotChange');
+    el.textContent = (chg > 0 ? '+' : '') + chg + '%';
+    el.className = 'spot-change ' + (chg > 0 ? 'positive' : chg < 0 ? 'negative' : '');
   }
 
-  // ===== 4H TIMEFRAME =====
-  if (navigatorData?.structure?.h4?.pivots) {
-    const p = navigatorData.structure.h4.pivots;
-    const rows = [];
-    if (p.highs?.length) {
-      const recentHighs = p.highs.slice(-5).map(h => `${fmtPrice(h.price)} (${tsToDate(h.ts)})`).join(', ');
-      rows.push({ label: 'Recent 4H Highs (5)', price: recentHighs, dist: '—', class: 'resist' });
-    }
-    if (p.lows?.length) {
-      const recentLows = p.lows.slice(-5).map(l => `${fmtPrice(l.price)} (${tsToDate(l.ts)})`).join(', ');
-      rows.push({ label: 'Recent 4H Lows (5)', price: recentLows, dist: '—', class: 'support' });
-    }
-    // 4H range context
-    if (navigatorData.structure.h4.range_20) {
-      const r = navigatorData.structure.h4.range_20;
-      rows.push({ label: '20-bar Range High', price: fmtPrice(r.high), dist: fmtDist(r.high, spotPrice), class: 'resist' });
-      rows.push({ label: '20-bar Range Low', price: fmtPrice(r.low), dist: fmtDist(r.low, spotPrice), class: 'support' });
-      rows.push({ label: 'Close Position', price: r.close_pos_pct.toFixed(1) + '%', dist: 'Live: ' + r.live_pos_pct.toFixed(1) + '%', class: 'neutral' });
-    }
-    cards.push(createCard('4H Structural', 'dot-resist', rows, null, '', '<span class="timeframe-badge">4H</span>'));
-  }
-
-  // ===== 1D TIMEFRAME =====
-  // 1D 7-bar fractals (Navigator structural)
-  if (navigatorData?.structure?.swing_levels_7bar) {
-    const s = navigatorData.structure.swing_levels_7bar;
-    const rows = [];
-    if (s.upper_level?.price) rows.push({ label: 'Resistance (7-bar)', price: fmtPrice(s.upper_level.price), dist: fmtDist(s.upper_level.price, spotPrice), class: 'resist' });
-    if (s.lower_level?.price) rows.push({ label: 'Support (7-bar)', price: fmtPrice(s.lower_level.price), dist: fmtDist(s.lower_level.price, spotPrice), class: 'support' });
-    else rows.push({ label: 'Support (7-bar)', price: 'null (NONE_ABOVE_FLOOR)', dist: '—', class: 'support' });
-    if (s.structural_floor?.price) rows.push({ label: 'Structural Floor', price: fmtPrice(s.structural_floor.price), dist: fmtDist(s.structural_floor.price, spotPrice), class: 'floor' });
-    cards.push(createCard('1D Structural (7-bar, 120d)', 'dot-resist', rows, null, '', '<span class="timeframe-badge">1D</span>'));
-  }
-
-  // 1D Swing pivots
-  if (navigatorData?.structure?.d1?.pivots) {
-    const p = navigatorData.structure.d1.pivots;
-    const rows = [];
-    if (p.highs?.length) {
-      const highs = p.highs.slice(-8).map(h => `${fmtPrice(h.price)} (${tsToDate(h.ts)})`).join(', ');
-      rows.push({ label: 'Recent 1D Swing Highs (8)', price: highs, dist: '—', class: 'resist' });
-    }
-    if (p.lows?.length) {
-      const lows = p.lows.slice(-8).map(l => `${fmtPrice(l.price)} (${tsToDate(l.ts)})`).join(', ');
-      rows.push({ label: 'Recent 1D Swing Lows (8)', price: lows, dist: '—', class: 'support' });
-    }
-    cards.push(createCard('1D Swing Pivots', 'dot-resist', rows, null, '', '<span class="timeframe-badge">1D</span>'));
-  }
-
-  // ===== 1W TIMEFRAME (computed from 1D) =====
-  if (navigatorData?.structure?.d1?.pivots) {
-    const weekly = computeWeeklyPivots(navigatorData.structure.d1.pivots);
-    const rows = [];
-    if (weekly.highs?.length) {
-      const highs = weekly.highs.slice(-6).map(h => `${fmtPrice(h.price)} (${tsToDate(h.ts)})`).join(', ');
-      rows.push({ label: 'Weekly Fractal Highs (6)', price: highs, dist: '—', class: 'resist' });
-    } else {
-      rows.push({ label: 'Weekly Fractal Highs', price: 'Insufficient data', dist: '—', class: 'neutral' });
-    }
-    if (weekly.lows?.length) {
-      const lows = weekly.lows.slice(-6).map(l => `${fmtPrice(l.price)} (${tsToDate(l.ts)})`).join(', ');
-      rows.push({ label: 'Weekly Fractal Lows (6)', price: lows, dist: '—', class: 'support' });
-    } else {
-      rows.push({ label: 'Weekly Fractal Lows', price: 'Insufficient data', dist: '—', class: 'neutral' });
-    }
-    // Add current weekly range if we have enough weeks
-    if (weekly.highs.length && weekly.lows.length) {
-      const recentHigh = Math.max(...weekly.highs.slice(-4).map(h => h.price));
-      const recentLow = Math.min(...weekly.lows.slice(-4).map(l => l.price));
-      rows.push({ label: '4-Week Range High', price: fmtPrice(recentHigh), dist: fmtDist(recentHigh, spotPrice), class: 'resist' });
-      rows.push({ label: '4-Week Range Low', price: fmtPrice(recentLow), dist: fmtDist(recentLow, spotPrice), class: 'support' });
-    }
-    cards.push(createCard('1W Structural (Computed)', 'dot-resist', rows, null, '', '<span class="timeframe-badge">1W</span>'));
-  }
-
-  // ===== VOLUME PROFILES =====
-  // Navigator Volume Profile (30d, 1h bars)
-  if (navigatorData?.structure?.volume_profile) {
-    const vp = navigatorData.structure.volume_profile;
-    const rows = [
-      { label: 'VAH (Value Area High)', price: fmtPrice(vp.vah), dist: fmtDist(vp.vah, spotPrice), class: 'neutral' },
-      { label: 'POC (Point of Control)', price: fmtPrice(vp.poc), dist: fmtDist(vp.poc, spotPrice), class: 'neutral' },
-      { label: 'VAL (Value Area Low)', price: fmtPrice(vp.val), dist: fmtDist(vp.val, spotPrice), class: 'neutral' }
-    ];
-    if (vp.hvns?.length) rows.push({ label: 'HVN(s)', price: vp.hvns.map(fmtPrice).join(', '), dist: '—', class: 'neutral' });
-    if (vp.lvns?.length) rows.push({ label: 'LVN(s)', price: vp.lvns.map(fmtPrice).join(', '), dist: '—', class: 'neutral' });
-    const extra = renderVPChart(vp, spotPrice);
-    cards.push(createCard('Volume Profile (30d, 1h bars)', 'dot-neutral', rows, null, extra, '<span class="timeframe-badge">VP</span>'));
-  }
-
-  // Whale Flow Board Volume Profile (30d)
-  if (whaleData?.volume_profile_30d) {
-    const vp = whaleData.volume_profile_30d;
-    const rows = [
-      { label: 'VAH', price: fmtPrice(vp.vah), dist: fmtDist(vp.vah, spotPrice), class: 'neutral' },
-      { label: 'POC', price: fmtPrice(vp.poc), dist: fmtDist(vp.poc, spotPrice), class: 'neutral' },
-      { label: 'VAL', price: fmtPrice(vp.val), dist: fmtDist(vp.val, spotPrice), class: 'neutral' }
-    ];
-    if (whaleData.regime) {
-      rows.push({ label: 'Regime', price: whaleData.regime, dist: '—', class: 'neutral' });
-    }
-    cards.push(createCard('Whale Flow Board VP (30d)', 'dot-neutral', rows, null, '', '<span class="timeframe-badge">VP</span>'));
-  }
-
-  grid.innerHTML = cards.join('');
-
-  // Spot price & timestamp
-  document.getElementById('spotPrice').textContent = spotPrice ? fmtPrice(spotPrice) : '—';
-  const now = new Date();
   const timestamps = [
     gateData?.evaluated_utc ? new Date(gateData.evaluated_utc).getTime() : 0,
     navigatorData?.built_ts ? navigatorData.built_ts * 1000 : 0,
     whaleData?.last_updated ? new Date(whaleData.last_updated).getTime() : 0
   ].filter(t => t > 0);
-  const latest = timestamps.length ? new Date(Math.max(...timestamps)) : now;
-  document.getElementById('lastUpdate').textContent = `Updated ${latest.toLocaleString()} | Spot: ${spotPrice ? fmtPrice(spotPrice) : '—'}`;
+  const latest = timestamps.length ? new Date(Math.max(...timestamps)) : new Date();
+  document.getElementById('lastUpdate').textContent = `Updated ${latest.toLocaleString()} UTC`;
 
-  // Source links
-  document.getElementById('sources').innerHTML = `
-    <a href="${ENDPOINTS.navigator}" target="_blank">Navigator metrics.json</a>
-    <a href="${ENDPOINTS.gate}" target="_blank">GATE pack.json</a>
-    <a href="${ENDPOINTS.whale}" target="_blank">Whale Flow Board</a>
-    <a href="https://github.com/aikeluargalee-tech/btc-sr-dashboard" target="_blank">This Dashboard Repo</a>
-  `;
+  // Source freshness
+  document.getElementById('srcNavigator').textContent = navigatorData ? `Nav P${navigatorData.pack_no}` : 'Navigator —';
+  document.getElementById('srcGate').textContent = gateData ? `GATE R${gateData.report_number}` : 'GATE —';
+  document.getElementById('srcWhale').textContent = whaleData ? 'Whale ✓' : 'Whale —';
+
+  // ===== 1. GATE ANCHORS (DECISION) =====
+  if (gateData?.anchors) {
+    const a = gateData.anchors;
+    const band = gateData.layer_a?.band_status || 'UNKNOWN';
+    const rows = [];
+
+    // Resistance
+    if (a.resistance?.price) {
+      rows.push(levelRow({
+        type: 'decision', label: 'Resistance (Observed)',
+        meta: `Dec 9, 2026 · 7-bar fractal`,
+        price: a.resistance.price, dist: fmtDist(a.resistance.price, spotPrice),
+        distClass: fmtDistClass(a.resistance.price, spotPrice),
+        actionHint: band === 'AT_RESISTANCE' ? { type: 'allow', icon: '<path d="M5 12h14M12 5l7 7-7 7"/>', text: 'Rotation sells permitted at this level' } :
+                    band === 'MID_RANGE' ? { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: 'Mid-range — no trade until anchor contact' } :
+                    { type: 'block', icon: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', text: 'Not at resistance — rotation sells not permitted' }
+      }));
+    }
+
+    // Support
+    if (a.support?.price) {
+      rows.push(levelRow({
+        type: 'decision', label: 'Support (Observed)',
+        meta: `7-bar fractal`,
+        price: a.support.price, dist: fmtDist(a.support.price, spotPrice),
+        distClass: fmtDistClass(a.support.price, spotPrice),
+        actionHint: band === 'AT_SUPPORT' ? { type: 'allow', icon: '<path d="M5 12h14M12 5l7 7-7 7"/>', text: 'Rotation buys permitted (if Trend allows)' } :
+                    { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: 'Not at support — rotation buys not permitted' }
+      }));
+    } else {
+      rows.push(levelRow({
+        type: 'decision', label: 'Support', meta: 'No 7-bar fractal low above floor',
+        price: null, dist: '—', distClass: '',
+        actionHint: { type: 'block', icon: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', text: 'No structural support — price can drop to invalidation' }
+      }));
+    }
+
+    // Invalidation
+    if (a.invalidation?.price) {
+      rows.push(levelRow({
+        type: 'floor', label: 'Invalidation (Floor)',
+        meta: `Dec 5, 2026 · Protective Trim trigger`,
+        price: a.invalidation.price, dist: fmtDist(a.invalidation.price, spotPrice),
+        distClass: fmtDistClass(a.invalidation.price, spotPrice),
+        actionHint: band === 'BELOW_INVAL' || band === 'PROTECTIVE_TRIM' ? { type: 'allow', icon: '<path d="M10 24V10M14 24V10M6 14h12"/>', text: 'CLOSED 1D BREAK → PROTECTIVE TRIM (exempt from Gatekeeper)' } :
+                    { type: 'block', icon: '<circle cx="12" cy="12" r="10"/>', text: 'Hold — only a closed 1D break triggers trim' }
+      }));
+    }
+
+    // Band status badge
+    const bandMap = { MID_RANGE: 'wait', AT_RESISTANCE: 'resist', AT_SUPPORT: 'support', BELOW_INVAL: 'trim', PROTECTIVE_TRIM: 'trim' };
+    const bandLabelMap = { MID_RANGE: 'MID RANGE', AT_RESISTANCE: 'AT RESISTANCE', AT_SUPPORT: 'AT SUPPORT', BELOW_INVAL: 'BELOW INVALIDATION', PROTECTIVE_TRIM: 'PROTECTIVE TRIM' };
+
+    cards.push(`
+      <article class="card decision" aria-labelledby="gate-title">
+        <header class="card-header">
+          <div class="card-title-row">
+            ${dotHtml('decision')}
+            <span class="card-title" id="gate-title">GATE Decision Anchors</span>
+            ${badgeHtml('DECISION', 'decision')}
+          </div>
+          <div class="card-actions">
+            <span class="status-badge status-${bandMap[band] || 'wait'}">${bandLabelMap[band] || band}</span>
+          </div>
+        </header>
+        <div class="card-body">${rows.join('')}</div>
+      </article>
+    `);
+  }
+
+  // ===== 2. 4H STRUCTURAL =====
+  if (navigatorData?.structure?.h4?.pivots) {
+    const p = navigatorData.structure.h4.pivots;
+    const rows = [];
+    for (const h of (p.highs || []).slice(-5)) rows.push(levelRow({ type: 'resist', label: `4H High`, meta: tsToDate(h.ts), price: h.price, dist: fmtDist(h.price, spotPrice), distClass: fmtDistClass(h.price, spotPrice) }));
+    for (const l of (p.lows || []).slice(-5)) rows.push(levelRow({ type: 'support', label: `4H Low`, meta: tsToDate(l.ts), price: l.price, dist: fmtDist(l.price, spotPrice), distClass: fmtDistClass(l.price, spotPrice) }));
+
+    const r20 = navigatorData.structure.h4.range_20;
+    if (r20) {
+      rows.push(levelRow({ type: 'resist', label: '20-Bar Range High', meta: '4H range (20 bars)', price: r20.high, dist: fmtDist(r20.high, spotPrice), distClass: fmtDistClass(r20.high, spotPrice) }));
+      rows.push(levelRow({ type: 'support', label: '20-Bar Range Low', meta: '4H range (20 bars)', price: r20.low, dist: fmtDist(r20.low, spotPrice), distClass: fmtDistClass(r20.low, spotPrice) }));
+      rows.push(levelRow({ type: 'neutral', label: 'Close Position', meta: `20-bar: ${r20.close_pos_pct.toFixed(1)}% · Live: ${r20.live_pos_pct.toFixed(1)}%`, price: null, dist: '—', distClass: '' }));
+    }
+
+    cards.push(`
+      <article class="card" aria-labelledby="tf-4h-title">
+        <header class="card-header">
+          <div class="card-title-row">
+            ${dotHtml('resist')}
+            <span class="card-title" id="tf-4h-title">4H Structural</span>
+            ${badgeHtml('4H', '4h')}
+          </div>
+        </header>
+        <div class="card-body">${rows.join('')}</div>
+      </article>
+    `);
+  }
+
+  // ===== 3. 1D STRUCTURAL (7-BAR) =====
+  if (navigatorData?.structure?.swing_levels_7bar) {
+    const s = navigatorData.structure.swing_levels_7bar;
+    const rows = [];
+    if (s.upper_level?.price) rows.push(levelRow({ type: 'resist', label: 'Resistance (7-bar, 120d)', meta: tsToDate(s.upper_level.ts), price: s.upper_level.price, dist: fmtDist(s.upper_level.price, spotPrice), distClass: fmtDistClass(s.upper_level.price, spotPrice) }));
+    if (s.lower_level?.price) rows.push(levelRow({ type: 'support', label: 'Support (7-bar, 120d)', meta: tsToDate(s.lower_level.ts), price: s.lower_level.price, dist: fmtDist(s.lower_level.price, spotPrice), distClass: fmtDistClass(s.lower_level.price, spotPrice) }));
+    else rows.push(levelRow({ type: 'support', label: 'Support (7-bar, 120d)', meta: 'NONE_ABOVE_FLOOR', price: null, dist: '—', distClass: '' }));
+    if (s.structural_floor?.price) rows.push(levelRow({ type: 'floor', label: 'Structural Floor', meta: tsToDate(s.structural_floor.ts), price: s.structural_floor.price, dist: fmtDist(s.structural_floor.price, spotPrice), distClass: fmtDistClass(s.structural_floor.price, spotPrice) }));
+
+    cards.push(`
+      <article class="card" aria-labelledby="tf-1d-title">
+        <header class="card-header">
+          <div class="card-title-row">
+            ${dotHtml('resist')}
+            <span class="card-title" id="tf-1d-title">1D Structural</span>
+            ${badgeHtml('1D', '1d')}
+          </div>
+        </header>
+        <div class="card-body">${rows.join('')}</div>
+      </article>
+    `);
+  }
+
+  // ===== 4. 1D SWING PIVOTS (collapsible) =====
+  if (navigatorData?.structure?.d1?.pivots) {
+    const p = navigatorData.structure.d1.pivots;
+    const highRows = (p.highs || []).slice(-8).map(h => levelRow({ type: 'resist', label: `Swing High`, meta: tsToDate(h.ts), price: h.price, dist: fmtDist(h.price, spotPrice), distClass: fmtDistClass(h.price, spotPrice) })).join('');
+    const lowRows = (p.lows || []).slice(-8).map(l => levelRow({ type: 'support', label: `Swing Low`, meta: tsToDate(l.ts), price: l.price, dist: fmtDist(l.price, spotPrice), distClass: fmtDistClass(l.price, spotPrice) })).join('');
+
+    // Weekly computed
+    const weekly = computeWeeklyPivots(p.highs || [], p.lows || []);
+    let weeklyHtml = '';
+    if (weekly.highs.length || weekly.lows.length) {
+      const wHighs = weekly.highs.slice(-6).map(h => levelRow({ type: 'resist', label: `Weekly Fractal High`, meta: tsToDate(h.ts), price: h.price, dist: fmtDist(h.price, spotPrice), distClass: fmtDistClass(h.price, spotPrice) })).join('');
+      const wLows = weekly.lows.slice(-6).map(l => levelRow({ type: 'support', label: `Weekly Fractal Low`, meta: tsToDate(l.ts), price: l.price, dist: fmtDist(l.price, spotPrice), distClass: fmtDistClass(l.price, spotPrice) })).join('');
+      let rangeHtml = '';
+      if (weekly.highs.length && weekly.lows.length) {
+        const rHigh = Math.max(...weekly.highs.slice(-4).map(h => h.price));
+        const rLow = Math.min(...weekly.lows.slice(-4).map(l => l.price));
+        rangeHtml = levelRow({ type: 'resist', label: '4-Week Range High', meta: 'Recent weekly highs', price: rHigh, dist: fmtDist(rHigh, spotPrice), distClass: fmtDistClass(rHigh, spotPrice) }) +
+                    levelRow({ type: 'support', label: '4-Week Range Low', meta: 'Recent weekly lows', price: rLow, dist: fmtDist(rLow, spotPrice), distClass: fmtDistClass(rLow, spotPrice) });
+      }
+      weeklyHtml = `
+        <details class="collapsible">
+          <summary>Weekly (computed from 1D) <span>${weekly.highs.length}H / ${weekly.lows.length}L</span></summary>
+          <div class="collapsible-content">${wHighs}${wLows}${rangeHtml}</div>
+        </details>
+      `;
+    }
+
+    cards.push(`
+      <article class="card" aria-labelledby="tf-swings-title">
+        <header class="card-header">
+          <div class="card-title-row">
+            ${dotHtml('resist')}
+            <span class="card-title" id="tf-swings-title">1D Swing Pivots</span>
+            ${badgeHtml('1D', '1d')}
+          </div>
+        </header>
+        <div class="card-body">
+          ${highRows}${lowRows}
+          ${weeklyHtml}
+        </div>
+      </article>
+    `);
+  }
+
+  // ===== 5. VOLUME PROFILE (Navigator) =====
+  if (navigatorData?.structure?.volume_profile) {
+    const vp = navigatorData.structure.volume_profile;
+    const rows = [
+      levelRow({ type: 'neutral', label: 'VAH — Value Area High', meta: '70% volume area', price: vp.vah, dist: fmtDist(vp.vah, spotPrice), distClass: fmtDistClass(vp.vah, spotPrice) }),
+      levelRow({ type: 'neutral', label: 'POC — Point of Control', meta: 'Highest volume price', price: vp.poc, dist: fmtDist(vp.poc, spotPrice), distClass: fmtDistClass(vp.poc, spotPrice) }),
+      levelRow({ type: 'neutral', label: 'VAL — Value Area Low', meta: '70% volume area', price: vp.val, dist: fmtDist(vp.val, spotPrice), distClass: fmtDistClass(vp.val, spotPrice) })
+    ];
+    if (vp.hvns?.length) vp.hvns.forEach(h => rows.push(levelRow({ type: 'neutral', label: 'HVN', meta: 'High Volume Node', price: h, dist: fmtDist(h, spotPrice), distClass: fmtDistClass(h, spotPrice) })));
+    if (vp.lvns?.length) vp.lvns.forEach(l => rows.push(levelRow({ type: 'neutral', label: 'LVN', meta: 'Low Volume Node (thin liquidity)', price: l, dist: fmtDist(l, spotPrice), distClass: fmtDistClass(l, spotPrice) })));
+
+    cards.push(`
+      <article class="card" aria-labelledby="tf-vp-title">
+        <header class="card-header">
+          <div class="card-title-row">
+            ${dotHtml('support')}
+            <span class="card-title" id="tf-vp-title">Volume Profile</span>
+            ${badgeHtml('VP', 'vp')}
+          </div>
+        </header>
+        <div class="card-body">${rows.join('')}${vpChart(vp, spotPrice)}</div>
+      </article>
+    `);
+  }
+
+  // ===== 6. WHALE FLOW BOARD VP =====
+  if (whaleData?.volume_profile_30d) {
+    const vp = whaleData.volume_profile_30d;
+    const rows = [
+      levelRow({ type: 'neutral', label: 'VAH', meta: 'Whale Board 30d', price: vp.vah, dist: fmtDist(vp.vah, spotPrice), distClass: fmtDistClass(vp.vah, spotPrice) }),
+      levelRow({ type: 'neutral', label: 'POC', meta: 'Whale Board 30d', price: vp.poc, dist: fmtDist(vp.poc, spotPrice), distClass: fmtDistClass(vp.poc, spotPrice) }),
+      levelRow({ type: 'neutral', label: 'VAL', meta: 'Whale Board 30d', price: vp.val, dist: fmtDist(vp.val, spotPrice), distClass: fmtDistClass(vp.val, spotPrice) })
+    ];
+    if (whaleData.regime) rows.push(levelRow({ type: 'neutral', label: 'Regime', meta: 'Market regime classification', price: null, dist: '—', distClass: '', actionHint: { type: 'wait', icon: '', text: regimeBadge(whaleData.regime) } }));
+
+    cards.push(`
+      <article class="card" aria-labelledby="tf-whale-title">
+        <header class="card-header">
+          <div class="card-title-row">
+            ${dotHtml('support')}
+            <span class="card-title" id="tf-whale-title">Whale Flow Board VP</span>
+            ${badgeHtml('VP', 'vp')}
+          </div>
+        </header>
+        <div class="card-body">${rows.join('')}</div>
+      </article>
+    `);
+  }
+
+  if (!cards.length) {
+    grid.innerHTML = `<div class="card"><div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 12h6M12 9v6"/></svg><p>No data loaded. Check console for errors.</p></div></div>`;
+    return;
+  }
+
+  grid.innerHTML = cards.join('');
 }
 
-// Auto-refresh every 5 minutes
-setInterval(fetchAll, 5 * 60 * 1000);
-fetchAll();
+// ===== STATUS BANNER =====
+function updateStatusBanner() {
+  const banner = document.getElementById('statusBanner');
+  const badge = document.getElementById('statusBadge');
+  const text = document.getElementById('statusText');
+  if (!gateData?.anchors) { banner.classList.add('inactive'); badge.textContent = 'NO DATA'; text.textContent = 'GATE pack not loaded'; return; }
+
+  const band = gateData.layer_a?.band_status || 'UNKNOWN';
+  const map = {
+    MID_RANGE: { cls: 'wait', label: 'MID RANGE', msg: 'Price between anchors. <strong>WAIT — no trade</strong> until anchor contact.' },
+    AT_RESISTANCE: { cls: 'resist', label: 'AT RESISTANCE', msg: 'Price at resistance. <strong>Rotation sells permitted</strong> (half-size if counter-trend).' },
+    AT_SUPPORT: { cls: 'support', label: 'AT SUPPORT', msg: 'Price at support. <strong>Rotation buys permitted</strong> if Trend layer allows.' },
+    BELOW_INVAL: { cls: 'trim', label: 'BELOW INVALIDATION', msg: 'Closed 1D break of floor. <strong>PROTECTIVE TRIM active</strong> — exempt from Gatekeeper.' },
+    PROTECTIVE_TRIM: { cls: 'trim', label: 'PROTECTIVE TRIM', msg: 'Emergency trim triggered. <strong>Reduce exposure immediately</strong>.' }
+  };
+  const s = map[band] || map.MID_RANGE;
+  banner.classList.remove('inactive');
+  badge.className = 'status-badge status-' + s.cls;
+  badge.textContent = s.label;
+  text.innerHTML = s.msg;
+}
+
+// ===== MAIN =====
+async function loadAll() {
+  try {
+    const [nav, gate, whale] = await Promise.all([
+      fetchJSON(ENDPOINTS.navigator),
+      fetchJSON(ENDPOINTS.gate),
+      fetchJSON(ENDPOINTS.whale)
+    ]);
+    navigatorData = nav; gateData = gate; whaleData = whale;
+    spotPrev = spotPrice;
+    spotPrice = gate?.live_price || nav?.structure?.h1?.close || whale?.spot_price || null;
+    render();
+    updateStatusBanner();
+  } catch (e) {
+    console.error(e);
+    document.getElementById('grid').innerHTML = `<div class="card"><div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><p>Failed to load data. Check console.</p></div></div>`;
+  }
+}
+
+// Auto-refresh
+setInterval(loadAll, 5 * 60 * 1000);
+loadAll();
 </script>
 </body>
 </html>
