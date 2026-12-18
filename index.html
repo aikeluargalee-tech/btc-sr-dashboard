@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BTC S/R Band Levels Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0e14;
+      --bg-elevated: #111820;
+      --border: #1e2a38;
+      --text: #e8ecf1;
+      --text-dim: #8b98a5;
+      --accent: #00d4aa;
+      --accent-dim: #00b896;
+      --resist: #ff6b6b;
+      --resist-dim: #e85555;
+      --support: #4ecdc4;
+      --support-dim: #3dbdb4;
+      --warn: #ffd93d;
+      --danger: #ff4757;
+      --mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .container { max-width: 1000px; margin: 0 auto; padding: 20px 16px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px;
+    }
+    h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+    .meta { font-family: var(--mono); font-size: 0.75rem; color: var(--text-dim); }
+    .meta span { margin-left: 12px; }
+    .grid { display: grid; gap: 16px; }
+    @media (min-width: 700px) { .grid { grid-template-columns: 1fr 1fr; } }
+    @media (min-width: 1000px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: #2a3a4a; }
+    .card-title {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.8rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--text-dim); margin-bottom: 16px;
+    }
+    .card-title .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dot-resist { background: var(--resist); }
+    .dot-support { background: var(--support); }
+    .dot-neutral { background: var(--warn); }
+    .dot-floor { background: var(--danger); }
+    .level-row {
+      display: grid; grid-template-columns: 1fr auto auto; gap: 12px 16px;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+      font-family: var(--mono); font-size: 0.85rem;
+    }
+    .level-row:last-child { border-bottom: none; }
+    .level-label { color: var(--text-dim); white-space: nowrap; }
+    .level-price { font-weight: 600; text-align: right; }
+    .level-dist { font-size: 0.75rem; color: var(--text-dim); text-align: right; min-width: 55px; }
+    .level-row.resist .level-price { color: var(--resist); }
+    .level-row.support .level-price { color: var(--support); }
+    .level-row.floor .level-price { color: var(--danger); }
+    .level-row.neutral .level-price { color: var(--warn); }
+    .band-status {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.03em; font-family: var(--mono);
+    }
+    .band-wait { background: rgba(255,217,61,0.15); color: var(--warn); border: 1px solid rgba(255,217,61,0.3); }
+    .band-resist { background: rgba(255,107,107,0.15); color: var(--resist); border: 1px solid rgba(255,107,107,0.3); }
+    .band-support { background: rgba(78,205,196,0.15); color: var(--support); border: 1px solid rgba(78,205,196,0.3); }
+    .band-trim { background: rgba(255,71,87,0.15); color: var(--danger); border: 1px solid rgba(255,71,87,0.3); }
+    .vp-bar {
+      height: 6px; border-radius: 3px; background: var(--border);
+      margin: 8px 0; position: relative; overflow: hidden;
+    }
+    .vp-segment {
+      position: absolute; top: 0; bottom: 0; border-radius: 3px;
+      transition: width 0.3s ease;
+    }
+    .vp-val { background: linear-gradient(90deg, var(--support-dim), var(--support)); }
+    .vp-poc { background: var(--accent); width: 4px; }
+    .vp-price-marker {
+      position: absolute; top: -18px; font-size: 0.6rem; color: var(--text-dim);
+      font-family: var(--mono); transform: translateX(-50%); white-space: nowrap;
+    }
+    .source-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+    .source-links a {
+      font-size: 0.7rem; color: var(--text-dim); text-decoration: none;
+      font-family: var(--mono); padding: 4px 8px; border: 1px solid var(--border);
+      border-radius: 4px; transition: all 0.2s;
+    }
+    .source-links a:hover { color: var(--accent); border-color: var(--accent); }
+    .loading { opacity: 0.5; pointer-events: none; }
+    .error { color: var(--danger); font-size: 0.8rem; padding: 12px; }
+    .spot-price {
+      font-family: var(--mono); font-size: 1.25rem; font-weight: 600;
+      color: var(--accent); margin: 8px 0 16px;
+    }
+    .section-divider {
+      height: 1px; background: linear-gradient(90deg, transparent, var(--border), transparent);
+      margin: 8px 0 16px;
+    }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.65rem; color: var(--text-dim); }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 6px; height: 6px; border-radius: 50%; }
+    @media (max-width: 600px) {
+      .level-row { grid-template-columns: 1fr auto; gap: 8px; font-size: 0.8rem; }
+      .level-dist { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>BTC S/R Band Levels</h1>
+      <div class="meta">
+        <span id="lastUpdate">Loading...</span>
+        <span id="spotPrice" class="spot-price">—</span>
+      </div>
+    </header>
+
+    <div class="legend">
+      <div class="legend-item"><span class="legend-dot dot-resist"></span> Resistance</div>
+      <div class="legend-item"><span class="legend-dot dot-support"></span> Support</div>
+      <div class="legend-item"><span class="legend-dot dot-floor"></span> Floor / Invalidation</div>
+      <div class="legend-item"><span class="legend-dot dot-neutral"></span> Volume Profile</div>
+    </div>
+
+    <div class="grid" id="grid">
+      <!-- Cards injected here -->
+    </div>
+
+    <div class="source-links" id="sources"></div>
+  </div>
+
+<script>
+// Endpoints
+const ENDPOINTS = {
+  navigator: 'https://aikeluargalee-tech.github.io/BTC-AI-Navigator/metrics.json',
+  gate: 'https://aikeluargalee-tech.github.io/BTC-GATE-Protocol/pack.json',
+  whale: 'https://aikeluargalee-tech.github.io/btc-whale-flow-board/data/board_state.json'
+};
+
+let spotPrice = null;
+let navigatorData = null;
+let gateData = null;
+let whaleData = null;
+
+async function fetchAll() {
+  try {
+    const [nav, gate, whale] = await Promise.all([
+      fetch(ENDPOINTS.navigator).then(r => r.json()).catch(() => null),
+      fetch(ENDPOINTS.gate).then(r => r.json()).catch(() => null),
+      fetch(ENDPOINTS.whale).then(r => r.json()).catch(() => null)
+    ]);
+    navigatorData = nav;
+    gateData = gate;
+    whaleData = whale;
+
+    // Determine spot price (prefer GATE live_price, then Navigator live, then Whale)
+    spotPrice = gate?.live_price || nav?.structure?.h1?.close || whale?.spot_price || null;
+
+    render();
+  } catch (e) {
+    document.getElementById('grid').innerHTML = `<div class="error">Failed to load: ${e.message}</div>`;
+  }
+}
+
+function fmtPrice(p) {
+  if (p == null) return '—';
+  return '$' + p.toLocaleString(undefined, {minimumFractionDigits: p >= 1000 ? 0 : 2, maximumFractionDigits: 2});
+}
+
+function fmtDist(p, spot) {
+  if (p == null || !spot) return '—';
+  const d = ((p - spot) / spot * 100).toFixed(2);
+  return (d > 0 ? '+' : '') + d + '%';
+}
+
+function tsToDate(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts * 1000);
+  return d.toISOString().split('T')[0];
+}
+
+function createCard(title, dotClass, rows, bandStatus = null, extra = '') {
+  let html = `<div class="card"><div class="card-title"><span class="dot ${dotClass}"></span>${title}</div>`;
+  if (bandStatus) {
+    const cls = bandStatus.toLowerCase().replace('_', '-');
+    html += `<div style="margin-bottom:12px"><span class="band-status band-${cls}">${bandStatus}</span></div>`;
+  }
+  rows.forEach(r => {
+    const cls = r.class || '';
+    html += `<div class="level-row ${cls}">
+      <span class="level-label">${r.label}</span>
+      <span class="level-price">${r.price}</span>
+      <span class="level-dist">${r.dist}</span>
+    </div>`;
+  });
+  if (extra) html += `<div class="section-divider"></div>${extra}`;
+  html += '</div>';
+  return html;
+}
+
+function renderVPChart(vp, spot) {
+  if (!vp || !vp.bins || !vp.bins.length) return '';
+  const bins = vp.bins;
+  const maxVol = Math.max(...bins.map(b => b.v));
+  const minPrice = bins[0].p;
+  const maxPrice = bins[bins.length - 1].p;
+  const range = maxPrice - minPrice;
+
+  const vah = vp.vah || Math.max(...bins.filter(b => b.v > maxVol * 0.05).map(b => b.p));
+  const val = vp.val || Math.min(...bins.filter(b => b.v > maxVol * 0.05).map(b => b.p));
+  const poc = vp.poc || bins.reduce((a, b) => b.v > a.v ? b : a).p;
+
+  const valPct = ((val - minPrice) / range * 100).toFixed(1);
+  const vahPct = ((vah - minPrice) / range * 100).toFixed(1);
+  const pocPct = ((poc - minPrice) / range * 100).toFixed(1);
+  const spotPct = spot ? ((spot - minPrice) / range * 100).toFixed(1) : null;
+
+  return `
+    <div style="margin-top:8px">
+      <div class="vp-bar">
+        <div class="vp-segment vp-val" style="left:${valPct}%; width:${vahPct - valPct}%"></div>
+        ${spot ? `<div class="vp-segment vp-poc" style="left:${spotPct}%"></div>` : ''}
+        <div class="vp-price-marker" style="left:${valPct}%">VAL ${fmtPrice(val)}</div>
+        <div class="vp-price-marker" style="left:${pocPct}%">POC ${fmtPrice(poc)}</div>
+        <div class="vp-price-marker" style="left:${vahPct}%">VAH ${fmtPrice(vah)}</div>
+        ${spot ? `<div class="vp-price-marker" style="left:${spotPct}%; color:var(--accent); top:-30px">▼ SPOT ${fmtPrice(spot)}</div>` : ''}
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--text-dim); font-family:var(--mono)">
+        <span>VAL ${fmtPrice(val)}</span>
+        <span>POC ${fmtPrice(poc)}</span>
+        <span>VAH ${fmtPrice(vah)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function render() {
+  const grid = document.getElementById('grid');
+  const cards = [];
+
+  // 1. GATE Anchors (Decision Layer)
+  if (gateData?.anchors) {
+    const a = gateData.anchors;
+    const rows = [];
+    if (a.resistance?.price) rows.push({ label: 'Resistance (Observed)', price: fmtPrice(a.resistance.price), dist: fmtDist(a.resistance.price, spotPrice), class: 'resist' });
+    if (a.support?.price) rows.push({ label: 'Support (Observed)', price: fmtPrice(a.support.price), dist: fmtDist(a.support.price, spotPrice), class: 'support' });
+    else rows.push({ label: 'Support', price: 'null', dist: '—', class: 'support' });
+    if (a.invalidation?.price) rows.push({ label: 'Invalidation (Floor)', price: fmtPrice(a.invalidation.price), dist: fmtDist(a.invalidation.price, spotPrice), class: 'floor' });
+    cards.push(createCard('GATE Anchors (Decision)', 'dot-resist', rows, gateData.layer_a?.band_status));
+  }
+
+  // 2. Navigator 7-Bar Fractals (Structural)
+  if (navigatorData?.structure?.swing_levels_7bar) {
+    const s = navigatorData.structure.swing_levels_7bar;
+    const rows = [];
+    if (s.upper_level?.price) rows.push({ label: 'Resistance (7-bar)', price: fmtPrice(s.upper_level.price), dist: fmtDist(s.upper_level.price, spotPrice), class: 'resist' });
+    if (s.lower_level?.price) rows.push({ label: 'Support (7-bar)', price: fmtPrice(s.lower_level.price), dist: fmtDist(s.lower_level.price, spotPrice), class: 'support' });
+    else rows.push({ label: 'Support (7-bar)', price: 'null (NONE_ABOVE_FLOOR)', dist: '—', class: 'support' });
+    if (s.structural_floor?.price) rows.push({ label: 'Structural Floor', price: fmtPrice(s.structural_floor.price), dist: fmtDist(s.structural_floor.price, spotPrice), class: 'floor' });
+    cards.push(createCard('Navigator 7-Bar Fractals (120d)', 'dot-resist', rows));
+  }
+
+  // 3. Navigator Volume Profile (30d)
+  if (navigatorData?.structure?.volume_profile) {
+    const vp = navigatorData.structure.volume_profile;
+    const rows = [
+      { label: 'VAH (Value Area High)', price: fmtPrice(vp.vah), dist: fmtDist(vp.vah, spotPrice), class: 'neutral' },
+      { label: 'POC (Point of Control)', price: fmtPrice(vp.poc), dist: fmtDist(vp.poc, spotPrice), class: 'neutral' },
+      { label: 'VAL (Value Area Low)', price: fmtPrice(vp.val), dist: fmtDist(vp.val, spotPrice), class: 'neutral' }
+    ];
+    if (vp.hvns?.length) rows.push({ label: 'HVN(s)', price: vp.hvns.map(fmtPrice).join(', '), dist: '—', class: 'neutral' });
+    if (vp.lvns?.length) rows.push({ label: 'LVN(s)', price: vp.lvns.map(fmtPrice).join(', '), dist: '—', class: 'neutral' });
+    const extra = renderVPChart(vp, spotPrice);
+    cards.push(createCard('Navigator Volume Profile (30d, 1h)', 'dot-neutral', rows, null, extra));
+  }
+
+  // 4. Whale Flow Board Volume Profile (30d)
+  if (whaleData?.volume_profile_30d) {
+    const vp = whaleData.volume_profile_30d;
+    const rows = [
+      { label: 'VAH', price: fmtPrice(vp.vah), dist: fmtDist(vp.vah, spotPrice), class: 'neutral' },
+      { label: 'POC', price: fmtPrice(vp.poc), dist: fmtDist(vp.poc, spotPrice), class: 'neutral' },
+      { label: 'VAL', price: fmtPrice(vp.val), dist: fmtDist(vp.val, spotPrice), class: 'neutral' }
+    ];
+    if (whaleData.regime) {
+      rows.push({ label: 'Regime', price: whaleData.regime, dist: '—', class: 'neutral' });
+    }
+    cards.push(createCard('Whale Flow Board VP (30d)', 'dot-neutral', rows));
+  }
+
+  // 5. Navigator 4H Pivots
+  if (navigatorData?.structure?.h4?.pivots) {
+    const p = navigatorData.structure.h4.pivots;
+    const rows = [];
+    if (p.highs?.length) {
+      const recentHighs = p.highs.slice(-3).map(h => `${fmtPrice(h.price)} (${tsToDate(h.ts)})`).join(', ');
+      rows.push({ label: 'Recent 4H Highs', price: recentHighs, dist: '—', class: 'resist' });
+    }
+    if (p.lows?.length) {
+      const recentLows = p.lows.slice(-3).map(l => `${fmtPrice(l.price)} (${tsToDate(l.ts)})`).join(', ');
+      rows.push({ label: 'Recent 4H Lows', price: recentLows, dist: '—', class: 'support' });
+    }
+    cards.push(createCard('Navigator 4H Pivots', 'dot-resist', rows));
+  }
+
+  // 6. Navigator 1D Pivots
+  if (navigatorData?.structure?.d1?.pivots) {
+    const p = navigatorData.structure.d1.pivots;
+    const rows = [];
+    if (p.highs?.length) {
+      const highs = p.highs.map(h => `${fmtPrice(h.price)} (${tsToDate(h.ts)})`).join(', ');
+      rows.push({ label: '1D Swing Highs', price: highs, dist: '—', class: 'resist' });
+    }
+    if (p.lows?.length) {
+      const lows = p.lows.map(l => `${fmtPrice(l.price)} (${tsToDate(l.ts)})`).join(', ');
+      rows.push({ label: '1D Swing Lows', price: lows, dist: '—', class: 'support' });
+    }
+    cards.push(createCard('Navigator 1D Pivots', 'dot-resist', rows));
+  }
+
+  grid.innerHTML = cards.join('');
+
+  // Spot price & timestamp
+  document.getElementById('spotPrice').textContent = spotPrice ? fmtPrice(spotPrice) : '—';
+  const now = new Date();
+  const timestamps = [
+    gateData?.evaluated_utc ? new Date(gateData.evaluated_utc).getTime() : 0,
+    navigatorData?.built_ts ? navigatorData.built_ts * 1000 : 0,
+    whaleData?.last_updated ? new Date(whaleData.last_updated).getTime() : 0
+  ].filter(t => t > 0);
+  const latest = timestamps.length ? new Date(Math.max(...timestamps)) : now;
+  document.getElementById('lastUpdate').textContent = `Updated ${latest.toLocaleString()} | Spot: ${spotPrice ? fmtPrice(spotPrice) : '—'}`;
+
+  // Source links
+  document.getElementById('sources').innerHTML = `
+    <a href="${ENDPOINTS.navigator}" target="_blank">Navigator metrics.json</a>
+    <a href="${ENDPOINTS.gate}" target="_blank">GATE pack.json</a>
+    <a href="${ENDPOINTS.whale}" target="_blank">Whale Flow Board</a>
+    <a href="https://github.com/aikeluargalee-tech/btc-sr-dashboard" target="_blank">This Dashboard Repo</a>
+  `;
+}
+
+// Auto-refresh every 5 minutes
+setInterval(fetchAll, 5 * 60 * 1000);
+fetchAll();
+</script>
+</body>
+</html>
