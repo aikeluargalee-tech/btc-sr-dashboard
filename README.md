@@ -38,8 +38,8 @@ https://aikeluargalee-tech.github.io/btc-sr-dashboard/
 | 🟡 Yellow | Volume Profile / Neutral reference |
 
 ## Deploy
-1. Push to `main` branch
-2. GitHub Pages → Source: Deploy from branch `main` / `/ (root)`
+1. Push to `master` branch
+2. GitHub Pages → Source: Deploy from branch `master` / `/ (root)`
 3. Custom domain optional
 
 ## Local Dev
@@ -50,7 +50,11 @@ python -m http.server 8000
 ```
 
 ## Notes
-- All data is **Binance Spot, closed bars only** — no forming candles
+- All data is **Binance Spot, closed bars only** (except Navigator's estimated CMC liquidation summary, labeled `all_crypto` for 24h totals)
+- Displays **per-source freshness** in both **`UTC` and `SGT` (`UTC+8`)**, with explicit `OK` / `STALE` / `Unavailable` pills
+- Live schema paths: `navigator.structure.d1.swing_levels_7bar`, `whale.structure.vp_30d`, `whale.summary.regime`, `whale.meta.generated_utc` (with legacy fallbacks)
+- Run `python -m unittest -v` (Node.js optional for JS syntax & parity checks)
 - Distance % calculated from live spot (GATE `live_price` preferred)
 - "null" support = no 7-bar fractal low above structural floor (Navigator: `NONE_ABOVE_FLOOR`)
 - Dashboard is static HTML/JS — no build step, no dependencies
+- Separate entity from `btc-patternflow` (S/R definitions intentionally differ: 7-bar fractals vs. PatternFlow's 2-bar ATR clusters)

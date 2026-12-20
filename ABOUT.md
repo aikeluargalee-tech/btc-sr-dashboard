@@ -137,16 +137,18 @@ The **GATE Anchors** card is the *only* card with a `band_status` badge. This is
 
 ```
 btc-sr-dashboard/
-├── index.html        # Browser dashboard (GitHub Pages)
-├── fetch_levels.py   # Python CLI (JSON/CSV/Table, filters)
-└── README.md         # This file
+├── index.html            # Browser dashboard (GitHub Pages)
+├── fetch_levels.py       # Python CLI (JSON/CSV/Table, filters)
+├── test_sr_dashboard.py  # Fixture unit tests + JS parity checks
+├── ABOUT.md              # Overview
+└── README.md             # Quick start & notes
 ```
 
 ---
 
 ## Deployment
 
-**GitHub Pages:** Source = `main` branch, root (`/`). Auto-deploys on push.  
+**GitHub Pages:** Source = `master` branch, root (`/`). Auto-deploys on push.  
 **Custom domain:** Optional (add `CNAME`).
 
 ```bash

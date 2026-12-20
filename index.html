@@ -323,7 +323,21 @@
     .vp-bin:hover .vp-bin-marker, .vp-bin.poc .vp-bin-marker { opacity: 1; }
     .vp-bin.poc .vp-bin-marker { color: var(--accent); font-weight: 600; }
     .vp-spot-line { position: absolute; top: 8px; bottom: 8px; width: 2px; background: var(--info); z-index: 10; pointer-events: none; }
-    .vp-spot-line::before { content: 'SPOT'; position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: 0.55rem; color: var(--info); font-weight: 600; font-family: var(--font-mono); white-space: nowrap; }
+    .vp-spot-line::before { content: 'SPOT'; position: absolute; top: 2px; left: 4px; font-size: 0.55rem; color: var(--info); font-weight: 700; font-family: var(--font-mono); white-space: nowrap; background: rgba(8,12,17,0.85); padding: 0 3px; border-radius: 2px; }
+    .vp-spot-line.near-right::before { left: auto; right: 4px; }
+
+    /* ===== SOURCE FRESHNESS BAR ===== */
+    .source-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 16px; font-family: var(--font-mono); font-size: 0.7rem; }
+    .src-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--radius-sm); background: var(--bg-card); border: 1px solid var(--border); color: var(--text-secondary); }
+    .src-pill.ok { border-color: rgba(61,219,208,0.35); }
+    .src-pill.stale { border-color: rgba(255,217,61,0.45); color: var(--neutral); }
+    .src-pill.missing { border-color: rgba(255,92,92,0.45); color: var(--resist); }
+    .src-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); flex-shrink: 0; }
+    .src-pill.ok .src-dot { background: var(--support); }
+    .src-pill.stale .src-dot { background: var(--neutral); }
+    .src-pill.missing .src-dot { background: var(--resist); }
+    .src-note { font-size: 0.72rem; color: var(--text-muted); padding: 6px 0; }
+    .status-unknown { background: var(--bg-elevated); color: var(--text-secondary); border: 1px solid var(--border-light); }
 
     .vp-key-levels { display: flex; justify-content: space-between; margin-top: 10px; padding: 0 8px; }
     .vp-key { display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -434,7 +448,7 @@
           <div class="time-row"><span class="time-label">SGT</span><span class="time-value sgt" id="timeSGT">—</span></div>
           <div class="next-update">Next update in <span class="countdown" id="countdown">—</span></div>
         </div>
-        <button class="btn" onclick="location.reload()" title="Refresh now">
+        <button class="btn" id="refreshBtn" type="button" onclick="loadAll()" title="Refresh now">
           <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
           Refresh
         </button>
@@ -450,6 +464,9 @@
       <span class="status-badge" id="statusBadge">WAIT</span>
       <div class="status-text" id="statusText">Loading GATE decision…</div>
     </div>
+
+    <!-- PER-SOURCE FRESHNESS BAR -->
+    <div class="source-bar" id="sourceBar" aria-label="Source freshness"></div>
 
     <!-- QUICK LEGEND -->
     <div class="quick-legend" aria-label="Color legend">
@@ -488,8 +505,9 @@ const ENDPOINTS = {
   whale: 'https://aikeluargalee-tech.github.io/btc-whale-flow-board/data/board_state.json'
 };
 
-const UA = 'btc-sr-dashboard/2.1';
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+const SGT_OFFSET_MS = 8 * 3600 * 1000;
+const STALE_HOURS = { navigator: 18, gate: 30, whale: 12 };
 
 // ===== STATE =====
 let spotPrice = null;
@@ -499,22 +517,91 @@ let lastFetchTime = 0;
 let countdownTimer = null;
 
 // ===== UTIL =====
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
 async function fetchJSON(url) {
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': UA } });
-    if (!res.ok) throw new Error(res.status);
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     return await res.json();
   } catch (e) {
     console.warn('Fetch failed:', url, e);
     return null;
   }
 }
-function fmtPrice(p) { if (p == null) return '—'; return '$' + p.toLocaleString(undefined, { minimumFractionDigits: p >= 1000 ? 0 : 2, maximumFractionDigits: 2 }); }
-function fmtDist(p, s) { if (p == null || !s) return '—'; return ((p - s) / s * 100).toFixed(2) + '%'; }
-function fmtDistClass(p, s) { if (p == null || !s) return ''; return p > s ? 'positive' : p < s ? 'negative' : ''; }
-function tsToDate(ts) { if (!ts) return '—'; return new Date(ts * 1000).toISOString().split('T')[0]; }
-function fmtTimeUTC(ts) { if (!ts) return '—'; return new Date(ts).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' }) + ' UTC'; }
-function fmtTimeSGT(ts) { if (!ts) return '—'; return new Date(ts).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Singapore' }) + ' SGT'; }
+function parseUtcTs(value) {
+  if (value == null || typeof value === 'boolean') return null;
+  if (typeof value === 'number' && Number.isFinite(value)) return value > 1e12 ? value : value * 1000;
+  if (typeof value !== 'string') return null;
+  let text = value.trim();
+  if (!text) return null;
+  if (text.includes(' / ')) text = text.split(' / ', 1)[0].trim();
+  if (text.endsWith(' UTC')) text = text.slice(0, -4).trim() + 'Z';
+  if (text.includes(' ') && !text.includes('T')) text = text.replace(' ', 'T');
+  const ms = Date.parse(text);
+  return Number.isFinite(ms) ? ms : null;
+}
+function getSwing7Bar(nav) {
+  return nav?.structure?.d1?.swing_levels_7bar || nav?.structure?.swing_levels_7bar || null;
+}
+function getWhaleVP30(whale) {
+  return whale?.structure?.vp_30d || whale?.volume_profile_30d || null;
+}
+function getWhaleVP90(whale) {
+  return whale?.structure?.vp_90d || null;
+}
+function getWhaleRegime(whale) {
+  return whale?.summary?.regime || whale?.regime || null;
+}
+function getWhalePrice(whale) {
+  return whale?.summary?.price ?? whale?.spot_price ?? null;
+}
+function getWhaleTs(whale) {
+  return parseUtcTs(whale?.meta?.generated_utc || whale?.meta?.last_closed_bar_utc || whale?.last_updated);
+}
+function getNavTs(nav) {
+  return parseUtcTs(nav?.built_ts ?? nav?.built);
+}
+function getGateTs(gate) {
+  return parseUtcTs(gate?.evaluated_utc);
+}
+function fmtPrice(p) {
+  if (p == null || !Number.isFinite(Number(p))) return '—';
+  const n = Number(p);
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2, maximumFractionDigits: 2 });
+}
+function fmtDist(p, s) {
+  if (p == null || !s || s <= 0 || !Number.isFinite(Number(p))) return '—';
+  const d = (Number(p) - s) / s * 100;
+  return (d > 0 ? '+' : '') + d.toFixed(2) + '%';
+}
+function fmtDistClass(p, s) { if (p == null || !s || s <= 0) return ''; return p > s ? 'positive' : p < s ? 'negative' : ''; }
+function tsToDate(ts) { if (!ts) return '—'; const ms = ts > 1e12 ? ts : ts * 1000; return new Date(ms).toISOString().split('T')[0]; }
+function fmtUtcDateTime(ms) {
+  if (!ms) return '—';
+  return new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+}
+function fmtSgtDateTime(ms) {
+  if (!ms) return '—';
+  return new Date(ms + SGT_OFFSET_MS).toISOString().slice(0, 16).replace('T', ' ') + ' SGT';
+}
+function fmtAge(ms) {
+  if (!ms) return '';
+  const mins = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = mins / 60;
+  return hrs < 48 ? `${hrs.toFixed(1)}h ago` : `${(hrs / 24).toFixed(1)}d ago`;
+}
+function renderSourcePill(label, data, ts, maxAgeHrs) {
+  if (!data) return `<span class="src-pill missing"><span class="src-dot"></span>${esc(label)}: Unavailable</span>`;
+  const ageHrs = ts ? (Date.now() - ts) / 3600000 : Infinity;
+  const stale = !ts || ageHrs > maxAgeHrs;
+  const cls = stale ? 'stale' : 'ok';
+  const tag = stale ? 'STALE' : 'OK';
+  const when = ts ? `${fmtUtcDateTime(ts)} / ${fmtSgtDateTime(ts)} (${fmtAge(ts)})` : 'no timestamp';
+  return `<span class="src-pill ${cls}"><span class="src-dot"></span><strong>${esc(label)}</strong> · ${tag} · ${esc(when)}</span>`;
+}
 
 // ===== WEEKLY COMPUTATION =====
 function computeWeeklyPivots(dailyHighs, dailyLows) {
@@ -548,14 +635,14 @@ function badgeHtml(label, variant) { return `<span class="timeframe-badge badge-
 function dotHtml(variant) { return `<span class="card-dot" style="background: var(--${variant})"></span>`; }
 
 function levelRow({ type, label, meta, price, dist, distClass, actionHint, clickable = false }) {
-  const cls = ['level-row', type, clickable ? 'clickable' : ''].filter(Boolean).join(' ');
+  const cls = ['level-row', esc(type), clickable ? 'clickable' : ''].filter(Boolean).join(' ');
   const priceHtml = `<span class="level-price">${fmtPrice(price)}</span>`;
-  const distHtml = `<span class="level-dist ${distClass}">${dist}</span>`;
-  const actionHtml = actionHint ? `<div class="action-hint ${actionHint.type}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0">${actionHint.icon}</svg>${actionHint.text}</div>` : '';
-  return `<div class="${cls}"${clickable ? ' tabindex="0" role="button" aria-label="' + label + '"' : ''}>
+  const distHtml = `<span class="level-dist ${esc(distClass || '')}">${esc(dist ?? '—')}</span>`;
+  const actionHtml = actionHint ? `<div class="action-hint ${esc(actionHint.type || '')}">${actionHint.icon ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0">${actionHint.icon}</svg>` : ''}${actionHint.rawHtml ? actionHint.rawHtml : esc(actionHint.text)}</div>` : '';
+  return `<div class="${cls}"${clickable ? ' tabindex="0" role="button" aria-label="' + esc(label) + '"' : ''}>
     <div class="level-main">
-      <span class="level-label">${label}</span>
-      ${meta ? `<span class="level-meta">${meta}</span>` : ''}
+      <span class="level-label">${esc(label)}</span>
+      ${meta ? `<span class="level-meta">${esc(meta)}</span>` : ''}
     </div>
     ${priceHtml}${distHtml}${actionHtml}
   </div>`;
@@ -563,60 +650,74 @@ function levelRow({ type, label, meta, price, dist, distClass, actionHint, click
 
 function vpChart(vp, spot) {
   if (!vp?.bins?.length) return '';
-  const bins = vp.bins;
-  const maxVol = Math.max(...bins.map(b => b.v));
-  const minP = bins[0].p, maxP = bins[bins.length-1].p, range = maxP - minP;
-  const vah = vp.vah || Math.max(...bins.filter(b => b.v > maxVol*0.05).map(b => b.p));
-  const val = vp.val || Math.min(...bins.filter(b => b.v > maxVol*0.05).map(b => b.p));
-  const poc = vp.poc || bins.reduce((a,b) => b.v > a.v ? b : a).p;
-  const inVA = spot && spot >= val && spot <= vah;
-  const spotPct = spot ? ((spot - minP) / range * 100).toFixed(1) : null;
-  const valPct = ((val - minP) / range * 100).toFixed(1);
-  const vahPct = ((vah - minP) / range * 100).toFixed(1);
-  const pocPct = ((poc - minP) / range * 100).toFixed(1);
+  const bins = vp.bins.filter(b => b && Number.isFinite(Number(b.p)) && Number.isFinite(Number(b.v)));
+  if (bins.length < 2) return '';
+  const sorted = [...bins].sort((a, b) => a.p - b.p);
+  const minP = sorted[0].p, maxP = sorted[sorted.length - 1].p, range = maxP - minP;
+  if (!(range > 0)) return '';
+  const rawMax = Math.max(...sorted.map(b => b.v));
+  const vah = vp.vah ?? Math.max(...sorted.filter(b => b.v > rawMax * 0.05).map(b => b.p));
+  const val = vp.val ?? Math.min(...sorted.filter(b => b.v > rawMax * 0.05).map(b => b.p));
+  const poc = vp.poc ?? sorted.reduce((a, b) => b.v > a.v ? b : a).p;
+  const inVA = spot != null && spot >= val && spot <= vah;
+  const rawSpotPct = spot != null ? (spot - minP) / range * 100 : null;
+  const spotPct = rawSpotPct != null ? Math.max(0, Math.min(100, rawSpotPct)) : null;
 
-  // Build histogram bins (limit to ~80 bins for performance)
-  const step = Math.max(1, Math.floor(bins.length / 80));
+  // Group into <=80 histogram bars and scale against maxHistVol (not single-bin maxVol).
+  const step = Math.max(1, Math.ceil(sorted.length / 80));
   const histBins = [];
-  for (let i = 0; i < bins.length; i += step) {
-    const slice = bins.slice(i, i + step);
+  for (let i = 0; i < sorted.length; i += step) {
+    const slice = sorted.slice(i, i + step);
     const totalVol = slice.reduce((s, b) => s + b.v, 0);
+    const lowP = slice[0].p, highP = slice[slice.length - 1].p;
     const avgPrice = slice.reduce((s, b) => s + b.p, 0) / slice.length;
-    const pct = ((avgPrice - minP) / range * 100);
     const isInVA = avgPrice >= val && avgPrice <= vah;
-    const isPOC = Math.abs(avgPrice - poc) < (range * 0.005);
-    histBins.push({ height: (totalVol / maxVol) * 100, pct, isInVA, isPOC, price: avgPrice });
+    const isPOC = poc >= lowP && poc <= highP;
+    histBins.push({ totalVol, isInVA, isPOC, price: avgPrice });
+  }
+  const maxHistVol = Math.max(...histBins.map(b => b.totalVol)) || 1;
+  // Guarantee exactly one POC bar if POC falls in a gap between bin centers.
+  if (!histBins.some(b => b.isPOC)) {
+    let best = 0;
+    for (let i = 1; i < histBins.length; i++) {
+      if (Math.abs(histBins[i].price - poc) < Math.abs(histBins[best].price - poc)) best = i;
+    }
+    histBins[best].isPOC = true;
   }
 
-  const binsHtml = histBins.map((b, idx) => `
-    <div class="vp-bin ${b.isInVA ? 'val' : ''} ${b.isPOC ? 'poc' : ''}" style="height:${b.height}%; left:${b.pct}%">
-      <span class="vp-bin-marker">${b.isPOC ? 'POC' : ''}${fmtPrice(b.price)}</span>
-    </div>
-  `).join('');
+  const binsHtml = histBins.map(b => {
+    const height = Math.max(2, Math.min(100, b.totalVol / maxHistVol * 100)).toFixed(1);
+    return `<div class="vp-bin ${b.isInVA ? 'val' : ''} ${b.isPOC ? 'poc' : ''}" style="height:${height}%">
+      <span class="vp-bin-marker">${b.isPOC ? 'POC ' : ''}${fmtPrice(b.price)}</span>
+    </div>`;
+  }).join('');
 
   return `<div class="vp-chart">
     <div class="vp-chart-header">
-      <span class="vp-chart-title">Volume Profile (30d, 1h bars, 70% VA)</span>
+      <span class="vp-chart-title">Volume Profile (${esc(vp.days ?? 30)}d, 1h bars, ${Math.round((vp.va_pct ?? 0.7) * 100)}% VA)</span>
       <span class="vp-chart-status ${inVA ? 'inside' : 'outside'}">${inVA ? '● Inside Value Area' : '○ Outside Value Area'}</span>
     </div>
     <div class="vp-histogram">
       <div class="vp-histogram-bins">${binsHtml}</div>
-      ${spot ? `<div class="vp-spot-line" style="left:${spotPct}%"></div>` : ''}
+      ${spotPct != null ? `<div class="vp-spot-line ${spotPct > 82 ? 'near-right' : ''}" style="left:${spotPct.toFixed(1)}%"></div>` : ''}
     </div>
     <div class="vp-key-levels">
       <div class="vp-key val"><span class="vp-key-label">VAL</span><span class="vp-key-price">${fmtPrice(val)}</span></div>
       <div class="vp-key poc"><span class="vp-key-label">POC</span><span class="vp-key-price">${fmtPrice(poc)}</span></div>
       <div class="vp-key vah"><span class="vp-key-label">VAH</span><span class="vp-key-price">${fmtPrice(vah)}</span></div>
-      ${spot ? `<div class="vp-key spot"><span class="vp-key-label">SPOT</span><span class="vp-key-price">${fmtPrice(spot)}</span></div>` : ''}
+      ${spot != null ? `<div class="vp-key spot"><span class="vp-key-label">SPOT</span><span class="vp-key-price">${fmtPrice(spot)}</span></div>` : ''}
     </div>
   </div>`;
 }
 
 function regimeBadge(regime) {
-  const map = { markdown: 'markdown', cascade: 'cascade', accumulation: 'accumulation', markup: 'markup', neutral: 'neutral' };
-  const cls = map[regime?.toLowerCase()] || 'neutral';
-  const label = regime || 'Unknown';
-  return `<span class="regime-badge regime-${cls}">${label}</span>`;
+  const r = String(regime || '').toLowerCase();
+  let cls = 'neutral';
+  if (r.includes('cascade')) cls = 'cascade';
+  else if (r.includes('markdown')) cls = 'markdown';
+  else if (r.includes('accumulation')) cls = 'accumulation';
+  else if (r.includes('markup')) cls = 'markup';
+  return `<span class="regime-badge regime-${cls}">${esc(regime || 'Unknown')}</span>`;
 }
 
 // ===== TOAST =====
@@ -629,19 +730,22 @@ function showToast(message, type = 'success') {
 
 // ===== COPY DATA =====
 function copyAllData() {
+  const nowMs = Date.now();
   const data = {
-    timestamp: new Date().toISOString(),
+    copied_utc: fmtUtcDateTime(nowMs),
+    copied_sgt: fmtSgtDateTime(nowMs),
     spot: spotPrice,
     navigator: navigatorData ? {
       pack_no: navigatorData.pack_no,
-      built: navigatorData.built,
-      built_ts: navigatorData.built_ts,
+      built_utc: fmtUtcDateTime(getNavTs(navigatorData)),
+      built_sgt: fmtSgtDateTime(getNavTs(navigatorData)),
       structure: navigatorData.structure,
       derivs: navigatorData.derivs
     } : null,
     gate: gateData ? {
       report_number: gateData.report_number,
-      evaluated_utc: gateData.evaluated_utc,
+      evaluated_utc: fmtUtcDateTime(getGateTs(gateData)),
+      evaluated_sgt: fmtSgtDateTime(getGateTs(gateData)),
       source: gateData.source,
       live_price: gateData.live_price,
       atr14: gateData.atr14,
@@ -654,18 +758,40 @@ function copyAllData() {
       economics: gateData.economics
     } : null,
     whale: whaleData ? {
-      volume_profile_30d: whaleData.volume_profile_30d,
-      regime: whaleData.regime,
-      last_updated: whaleData.last_updated
+      meta: whaleData.meta || null,
+      generated_utc: fmtUtcDateTime(getWhaleTs(whaleData)),
+      generated_sgt: fmtSgtDateTime(getWhaleTs(whaleData)),
+      summary: whaleData.summary || null,
+      vp_30d: getWhaleVP30(whaleData),
+      vp_90d: getWhaleVP90(whaleData),
+      avwap_from_90d_high: whaleData?.structure?.avwap_from_90d_high ?? null,
+      avwap_from_90d_low: whaleData?.structure?.avwap_from_90d_low ?? null
     } : null
   };
 
   const jsonStr = JSON.stringify(data, null, 2);
-  navigator.clipboard.writeText(jsonStr).then(() => {
-    showToast('✅ Copied all data as JSON — paste into AI for Q&A', 'success');
-  }).catch(() => {
-    showToast('❌ Copy failed — check clipboard permissions', 'error');
-  });
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(jsonStr).then(() => {
+      showToast('Copied all data as JSON (UTC + SGT) — paste into AI for Q&A', 'success');
+    }).catch(() => fallbackCopy(jsonStr));
+  } else {
+    fallbackCopy(jsonStr);
+  }
+}
+function fallbackCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast(ok ? 'Copied all data as JSON' : 'Copy failed — allow clipboard access', ok ? 'success' : 'error');
+  } catch {
+    showToast('Copy failed — check clipboard permissions', 'error');
+  }
 }
 
 // ===== MAIN RENDER =====
@@ -682,21 +808,27 @@ function render() {
     el.className = 'spot-change ' + (chg > 0 ? 'positive' : chg < 0 ? 'negative' : '');
   }
 
-  const timestamps = [
-    gateData?.evaluated_utc ? new Date(gateData.evaluated_utc).getTime() : 0,
-    navigatorData?.built_ts ? navigatorData.built_ts * 1000 : 0,
-    whaleData?.last_updated ? new Date(whaleData.last_updated).getTime() : 0
-  ].filter(t => t > 0);
-  const latest = timestamps.length ? new Date(Math.max(...timestamps)) : new Date();
-  
-  // Update time displays
-  document.getElementById('timeUTC').textContent = fmtTimeUTC(latest.getTime());
-  document.getElementById('timeSGT').textContent = fmtTimeSGT(latest.getTime());
+  const navTs = getNavTs(navigatorData);
+  const gateTs = getGateTs(gateData);
+  const whaleTs = getWhaleTs(whaleData);
+  const timestamps = [navTs, gateTs, whaleTs].filter(t => t && t > 0);
+  const latestMs = timestamps.length ? Math.max(...timestamps) : Date.now();
 
-  // Source freshness
-  document.getElementById('srcNavigator').textContent = navigatorData ? `Nav P${navigatorData.pack_no}` : 'Navigator —';
-  document.getElementById('srcGate').textContent = gateData ? `GATE R${gateData.report_number}` : 'GATE —';
-  document.getElementById('srcWhale').textContent = whaleData ? 'Whale ✓' : 'Whale —';
+  // Update header clock with full date + time in UTC & SGT
+  document.getElementById('timeUTC').textContent = fmtUtcDateTime(latestMs);
+  document.getElementById('timeSGT').textContent = fmtSgtDateTime(latestMs);
+
+  // Per-source freshness bar (no silent staleness)
+  document.getElementById('sourceBar').innerHTML = [
+    renderSourcePill(navigatorData ? `Nav P${navigatorData.pack_no ?? '?'}` : 'Navigator', navigatorData, navTs, STALE_HOURS.navigator),
+    renderSourcePill(gateData ? `GATE R${gateData.report_number ?? '?'}` : 'GATE', gateData, gateTs, STALE_HOURS.gate),
+    renderSourcePill(whaleData ? `Whale P${whaleData?.meta?.pack_number ?? '?'}` : 'Whale Board', whaleData, whaleTs, STALE_HOURS.whale)
+  ].join('');
+
+  // Footer source freshness
+  document.getElementById('srcNavigator').textContent = navigatorData ? `Nav P${navigatorData.pack_no ?? '?'}` : 'Navigator (Unavailable)';
+  document.getElementById('srcGate').textContent = gateData ? `GATE R${gateData.report_number ?? '?'}` : 'GATE (Unavailable)';
+  document.getElementById('srcWhale').textContent = whaleData ? `Whale P${whaleData?.meta?.pack_number ?? '?'}` : 'Whale (Unavailable)';
 
   // ===== 1. GATE ANCHORS (DECISION) =====
   if (gateData?.anchors) {
@@ -707,7 +839,7 @@ function render() {
     if (a.resistance?.price) {
       rows.push(levelRow({
         type: 'decision', label: 'Resistance (Observed)',
-        meta: `Dec 9, 2026 · 7-bar fractal`,
+        meta: `${a.resistance.date || '—'} · 7-bar fractal`,
         price: a.resistance.price, dist: fmtDist(a.resistance.price, spotPrice),
         distClass: fmtDistClass(a.resistance.price, spotPrice),
         actionHint: band === 'AT_RESISTANCE' ? { type: 'allow', icon: '<path d="M5 12h14M12 5l7 7-7 7"/>', text: 'Rotation sells permitted at this level' } :
@@ -719,7 +851,7 @@ function render() {
     if (a.support?.price) {
       rows.push(levelRow({
         type: 'decision', label: 'Support (Observed)',
-        meta: `7-bar fractal`,
+        meta: `${a.support.date || '—'} · 7-bar fractal`,
         price: a.support.price, dist: fmtDist(a.support.price, spotPrice),
         distClass: fmtDistClass(a.support.price, spotPrice),
         actionHint: band === 'AT_SUPPORT' ? { type: 'allow', icon: '<path d="M5 12h14M12 5l7 7-7 7"/>', text: 'Rotation buys permitted (if Trend allows)' } :
@@ -736,10 +868,10 @@ function render() {
     if (a.invalidation?.price) {
       rows.push(levelRow({
         type: 'floor', label: 'Invalidation (Floor)',
-        meta: `Dec 5, 2026 · Protective Trim trigger`,
+        meta: `${a.invalidation.date || '—'} · Protective Trim trigger`,
         price: a.invalidation.price, dist: fmtDist(a.invalidation.price, spotPrice),
         distClass: fmtDistClass(a.invalidation.price, spotPrice),
-        actionHint: band === 'BELOW_INVAL' || band === 'PROTECTIVE_TRIM' ? { type: 'allow', icon: '<path d="M10 24V10M14 24V10M6 14h12"/>', text: 'CLOSED 1D BREAK → PROTECTIVE TRIM (exempt from Gatekeeper)' } :
+        actionHint: band === 'BELOW_INVAL' || band === 'PROTECTIVE_TRIM' ? { type: 'allow', icon: '<path d="M12 5v14M5 12h14"/>', text: 'CLOSED 1D BREAK → PROTECTIVE TRIM (exempt from Gatekeeper)' } :
                     { type: 'block', icon: '<circle cx="12" cy="12" r="10"/>', text: 'Hold — only a closed 1D break triggers trim' }
       }));
     }
@@ -756,7 +888,7 @@ function render() {
             ${badgeHtml('DECISION', 'decision')}
           </div>
           <div class="card-actions">
-            <span class="status-badge status-${bandMap[band] || 'wait'}">${bandLabelMap[band] || band}</span>
+            <span class="status-badge status-${bandMap[band] || 'unknown'}">${esc(bandLabelMap[band] || band)}</span>
           </div>
         </header>
         <div class="card-body">${rows.join('')}</div>
@@ -793,13 +925,14 @@ function render() {
   }
 
   // ===== 3. 1D STRUCTURAL (7-BAR) =====
-  if (navigatorData?.structure?.swing_levels_7bar) {
-    const s = navigatorData.structure.swing_levels_7bar;
+  const swing7 = getSwing7Bar(navigatorData);
+  if (swing7) {
+    const s = swing7;
     const rows = [];
-    if (s.upper_level?.price) rows.push(levelRow({ type: 'resist', label: 'Resistance (7-bar, 120d)', meta: tsToDate(s.upper_level.ts), price: s.upper_level.price, dist: fmtDist(s.upper_level.price, spotPrice), distClass: fmtDistClass(s.upper_level.price, spotPrice) }));
-    if (s.lower_level?.price) rows.push(levelRow({ type: 'support', label: 'Support (7-bar, 120d)', meta: tsToDate(s.lower_level.ts), price: s.lower_level.price, dist: fmtDist(s.lower_level.price, spotPrice), distClass: fmtDistClass(s.lower_level.price, spotPrice) }));
-    else rows.push(levelRow({ type: 'support', label: 'Support (7-bar, 120d)', meta: 'NONE_ABOVE_FLOOR', price: null, dist: '—', distClass: '' }));
-    if (s.structural_floor?.price) rows.push(levelRow({ type: 'floor', label: 'Structural Floor', meta: tsToDate(s.structural_floor.ts), price: s.structural_floor.price, dist: fmtDist(s.structural_floor.price, spotPrice), distClass: fmtDistClass(s.structural_floor.price, spotPrice) }));
+    if (s.upper_level?.price) rows.push(levelRow({ type: 'resist', label: 'Resistance (7-bar, 120d)', meta: s.upper_level.date || tsToDate(s.upper_level.ts), price: s.upper_level.price, dist: fmtDist(s.upper_level.price, spotPrice), distClass: fmtDistClass(s.upper_level.price, spotPrice) }));
+    if (s.lower_level?.price) rows.push(levelRow({ type: 'support', label: 'Support (7-bar, 120d)', meta: s.lower_level.date || tsToDate(s.lower_level.ts), price: s.lower_level.price, dist: fmtDist(s.lower_level.price, spotPrice), distClass: fmtDistClass(s.lower_level.price, spotPrice) }));
+    else rows.push(levelRow({ type: 'support', label: 'Support (7-bar, 120d)', meta: s.lower_level_status || 'NONE_ABOVE_FLOOR', price: null, dist: '—', distClass: '' }));
+    if (s.structural_floor?.price) rows.push(levelRow({ type: 'floor', label: 'Structural Floor', meta: s.structural_floor.date || tsToDate(s.structural_floor.ts), price: s.structural_floor.price, dist: fmtDist(s.structural_floor.price, spotPrice), distClass: fmtDistClass(s.structural_floor.price, spotPrice) }));
 
     cards.push(`
       <article class="card" aria-labelledby="tf-1d-title">
@@ -835,10 +968,12 @@ function render() {
       }
       weeklyHtml = `
         <details class="collapsible">
-          <summary>Weekly (computed from 1D) <span>${weekly.highs.length}H / ${weekly.lows.length}L</span></summary>
+          <summary>Weekly (pivot-based from 1D) <span>${weekly.highs.length}H / ${weekly.lows.length}L</span></summary>
           <div class="collapsible-content">${wHighs}${wLows}${rangeHtml}</div>
         </details>
       `;
+    } else {
+      weeklyHtml = `<div class="src-note">Weekly pivot roll-up hidden (groups daily pivots only; needs ≥7 pivot weeks).</div>`;
     }
 
     cards.push(`
@@ -884,14 +1019,34 @@ function render() {
   }
 
   // ===== 6. WHALE FLOW BOARD VP =====
-  if (whaleData?.volume_profile_30d) {
-    const vp = whaleData.volume_profile_30d;
-    const rows = [
-      levelRow({ type: 'neutral', label: 'VAH', meta: 'Whale Board 30d', price: vp.vah, dist: fmtDist(vp.vah, spotPrice), distClass: fmtDistClass(vp.vah, spotPrice) }),
-      levelRow({ type: 'neutral', label: 'POC', meta: 'Whale Board 30d', price: vp.poc, dist: fmtDist(vp.poc, spotPrice), distClass: fmtDistClass(vp.poc, spotPrice) }),
-      levelRow({ type: 'neutral', label: 'VAL', meta: 'Whale Board 30d', price: vp.val, dist: fmtDist(vp.val, spotPrice), distClass: fmtDistClass(vp.val, spotPrice) })
-    ];
-    if (whaleData.regime) rows.push(levelRow({ type: 'neutral', label: 'Regime', meta: 'Market regime classification', price: null, dist: '—', distClass: '', actionHint: { type: 'wait', icon: '', text: regimeBadge(whaleData.regime) } }));
+  const whaleVP = getWhaleVP30(whaleData);
+  const whaleRegime = getWhaleRegime(whaleData);
+  if (whaleVP || whaleRegime) {
+    const rows = [];
+    if (whaleVP) {
+      rows.push(levelRow({ type: 'neutral', label: 'VAH', meta: 'Whale Board 30d', price: whaleVP.vah, dist: fmtDist(whaleVP.vah, spotPrice), distClass: fmtDistClass(whaleVP.vah, spotPrice) }));
+      rows.push(levelRow({ type: 'neutral', label: 'POC', meta: 'Whale Board 30d', price: whaleVP.poc, dist: fmtDist(whaleVP.poc, spotPrice), distClass: fmtDistClass(whaleVP.poc, spotPrice) }));
+      rows.push(levelRow({ type: 'neutral', label: 'VAL', meta: 'Whale Board 30d', price: whaleVP.val, dist: fmtDist(whaleVP.val, spotPrice), distClass: fmtDistClass(whaleVP.val, spotPrice) }));
+    }
+    if (whaleRegime) {
+      const posture = whaleData?.summary?.posture || 'Market regime classification';
+      rows.push(levelRow({ type: 'neutral', label: 'Regime', meta: posture, price: null, dist: '—', distClass: '', actionHint: { type: 'wait', icon: '', rawHtml: regimeBadge(whaleRegime) } }));
+    }
+    const vp90 = getWhaleVP90(whaleData);
+    const avHi = whaleData?.structure?.avwap_from_90d_high;
+    const avLo = whaleData?.structure?.avwap_from_90d_low;
+    let extra90 = '';
+    if (vp90 || avHi != null || avLo != null) {
+      const dRows = [];
+      if (vp90) {
+        dRows.push(levelRow({ type: 'neutral', label: '90d VAH', meta: 'Whale Board 90d', price: vp90.vah, dist: fmtDist(vp90.vah, spotPrice), distClass: fmtDistClass(vp90.vah, spotPrice) }));
+        dRows.push(levelRow({ type: 'neutral', label: '90d POC', meta: 'Whale Board 90d', price: vp90.poc, dist: fmtDist(vp90.poc, spotPrice), distClass: fmtDistClass(vp90.poc, spotPrice) }));
+        dRows.push(levelRow({ type: 'neutral', label: '90d VAL', meta: 'Whale Board 90d', price: vp90.val, dist: fmtDist(vp90.val, spotPrice), distClass: fmtDistClass(vp90.val, spotPrice) }));
+      }
+      if (avHi != null) dRows.push(levelRow({ type: 'resist', label: 'AVWAP (90d High)', meta: 'Anchored VWAP', price: avHi, dist: fmtDist(avHi, spotPrice), distClass: fmtDistClass(avHi, spotPrice) }));
+      if (avLo != null) dRows.push(levelRow({ type: 'support', label: 'AVWAP (90d Low)', meta: 'Anchored VWAP', price: avLo, dist: fmtDist(avLo, spotPrice), distClass: fmtDistClass(avLo, spotPrice) }));
+      extra90 = `<details class="collapsible"><summary>90d VP &amp; AVWAP context</summary><div class="collapsible-content">${dRows.join('')}</div></details>`;
+    }
 
     cards.push(`
       <article class="card" aria-labelledby="tf-whale-title">
@@ -902,7 +1057,7 @@ function render() {
             ${badgeHtml('VP', 'vp')}
           </div>
         </header>
-        <div class="card-body">${rows.join('')}</div>
+        <div class="card-body">${rows.join('')}${extra90}</div>
       </article>
     `);
   }
@@ -911,75 +1066,78 @@ function render() {
   if (navigatorData?.derivs?.liquidations_estimated_cmc) {
     const liq = navigatorData.derivs.liquidations_estimated_cmc;
     const liqRows = [];
+    const scopeLabel = liq.scope === 'all_crypto' ? 'All-crypto 24h totals' : (liq.scope || 'Estimated');
 
-    // Upper Short Clusters (magnets above)
-    if (liq.shorts_cluster_24h && liq.shorts_cluster_24h > 0) {
-      const distPct = ((liq.shorts_cluster_24h - spotPrice) / spotPrice * 100).toFixed(2);
-      const isNear = Math.abs(distPct) < 3;
+    if (liq.shorts_cluster_24h && liq.shorts_cluster_24h > 0 && spotPrice) {
+      const distNum = (liq.shorts_cluster_24h - spotPrice) / spotPrice * 100;
+      const isNear = Math.abs(distNum) < 3;
+      const shortsM = liq.shorts_24h_usd != null ? `$${(liq.shorts_24h_usd / 1e6).toFixed(1)}M` : '—';
+      const dom = (liq.shorts_24h_usd != null && liq.longs_24h_usd != null) ? (liq.shorts_24h_usd > liq.longs_24h_usd ? 'Shorts dominate' : 'Longs dominate') : '—';
       liqRows.push(levelRow({
         type: 'resist', label: 'Upper Short Cluster (24h)',
-        meta: `Pull: $${(liq.shorts_24h_usd/1e6).toFixed(1)}M · ${liq.shorts_24h_usd > liq.longs_24h_usd ? 'Shorts dominate' : 'Balanced'}`,
-        price: liq.shorts_cluster_24h, dist: distPct + '%',
+        meta: `${scopeLabel}: ${shortsM} · ${dom}`,
+        price: liq.shorts_cluster_24h, dist: fmtDist(liq.shorts_cluster_24h, spotPrice),
         distClass: fmtDistClass(liq.shorts_cluster_24h, spotPrice),
-        actionHint: isNear ? { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: `Magnet ${distPct > 0 ? 'above' : 'at'} — resistance reinforced` } : null
+        actionHint: isNear ? { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: `Magnet ${distNum > 0 ? 'above' : 'at'} — potential sweep zone` } : null
       }));
     }
 
-    // Lower Long Clusters (magnets below)
-    if (liq.longs_cluster_24h && liq.longs_cluster_24h > 0) {
-      const distPct = ((liq.longs_cluster_24h - spotPrice) / spotPrice * 100).toFixed(2);
-      const isNear = Math.abs(distPct) < 3;
-      // Check confluence with support levels
+    if (liq.longs_cluster_24h && liq.longs_cluster_24h > 0 && spotPrice) {
+      const distNum = (liq.longs_cluster_24h - spotPrice) / spotPrice * 100;
+      const isNear = Math.abs(distNum) < 3;
       let confluenceNote = '';
       if (gateData?.anchors?.support?.price && Math.abs(liq.longs_cluster_24h - gateData.anchors.support.price) / gateData.anchors.support.price < 0.01) {
-        confluenceNote = ' ⚠ CONFLUENCE: Cluster at GATE Support';
-      } else if (navigatorData?.structure?.swing_levels_7bar?.structural_floor?.price && Math.abs(liq.longs_cluster_24h - navigatorData.structure.swing_levels_7bar.structural_floor.price) / navigatorData.structure.swing_levels_7bar.structural_floor.price < 0.01) {
-        confluenceNote = ' ⚠ CONFLUENCE: Cluster at Structural Floor';
+        confluenceNote = ' · CONFLUENCE: GATE Support';
+      } else if (swing7?.structural_floor?.price && Math.abs(liq.longs_cluster_24h - swing7.structural_floor.price) / swing7.structural_floor.price < 0.01) {
+        confluenceNote = ' · CONFLUENCE: Structural Floor';
       }
-      const pullScore = liq.longs_24h_usd > 0 ? (liq.shorts_24h_usd / liq.longs_24h_usd).toFixed(2) : '∞';
+      const longsM = liq.longs_24h_usd != null ? `$${(liq.longs_24h_usd / 1e6).toFixed(1)}M` : '—';
+      const pullScore = (liq.longs_24h_usd > 0 && liq.shorts_24h_usd != null) ? (liq.shorts_24h_usd / liq.longs_24h_usd).toFixed(2) : '—';
       liqRows.push(levelRow({
         type: 'support', label: 'Lower Long Cluster (24h)',
-        meta: `Pull: $${(liq.longs_24h_usd/1e6).toFixed(1)}M · Pull Score: ${pullScore}${confluenceNote}`,
-        price: liq.longs_cluster_24h, dist: distPct + '%',
+        meta: `${scopeLabel}: ${longsM} · S/L Ratio: ${pullScore}${confluenceNote}`,
+        price: liq.longs_cluster_24h, dist: fmtDist(liq.longs_cluster_24h, spotPrice),
         distClass: fmtDistClass(liq.longs_cluster_24h, spotPrice),
-        actionHint: isNear ? { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: `Magnet ${distPct < 0 ? 'below' : 'at'} support — wait for sweep & reclaim` } : null
+        actionHint: isNear ? { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: `Magnet ${distNum < 0 ? 'below' : 'at'} support — watch for sweep & reclaim` } : null
       }));
     }
 
-    // 7D Magnet
     if (liq.magnet_7d && liq.magnet_7d > 0) {
-      const distPct = ((liq.magnet_7d - spotPrice) / spotPrice * 100).toFixed(2);
       liqRows.push(levelRow({
         type: 'neutral', label: '7D Magnet Zone',
-        meta: `Largest 7-day liquidation magnet`,
-        price: liq.magnet_7d, dist: distPct + '%',
+        meta: `Largest 7-day estimated BTC magnet`,
+        price: liq.magnet_7d, dist: fmtDist(liq.magnet_7d, spotPrice),
         distClass: fmtDistClass(liq.magnet_7d, spotPrice),
-        actionHint: { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: 'Weekly gravity zone — price tends to revisit' }
+        actionHint: { type: 'wait', icon: '<circle cx="12" cy="12" r="10"/>', text: 'Weekly concentration only — no guarantee price visits it' }
       }));
     }
 
-    // Summary stats
-    if (liq.total_24h_usd) {
-      const shortsPct = ((liq.shorts_24h_usd / liq.total_24h_usd) * 100).toFixed(1);
+    if (liq.total_24h_usd > 0) {
+      const shortsPct = liq.shorts_24h_usd != null ? ((liq.shorts_24h_usd / liq.total_24h_usd) * 100).toFixed(1) : null;
+      const chg = liq.change_24h_pct != null ? `${liq.change_24h_pct >= 0 ? '+' : ''}${liq.change_24h_pct.toFixed(1)}%` : '—';
+      const aboveTxt = liq.above_share_pct != null ? ` · Above share: ${liq.above_share_pct.toFixed(1)}%` : '';
+      const splitTxt = shortsPct != null ? ` · Shorts ${shortsPct}% / Longs ${(100 - Number(shortsPct)).toFixed(1)}%` : '';
       liqRows.push(levelRow({
-        type: 'neutral', label: '24h Flow Summary',
-        meta: `Total: $${(liq.total_24h_usd/1e6).toFixed(1)}M · Shorts ${shortsPct}% / Longs ${(100-shortsPct).toFixed(1)}% · Change: ${liq.change_24h_pct >= 0 ? '+' : ''}${liq.change_24h_pct.toFixed(1)}%`,
+        type: 'neutral', label: `24h Flow Summary (${scopeLabel})`,
+        meta: `Total: $${(liq.total_24h_usd / 1e6).toFixed(1)}M${splitTxt} · Change: ${chg}${aboveTxt}`,
         price: null, dist: '—', distClass: ''
       }));
     }
 
-    cards.push(`
-      <article class="card" aria-labelledby="tf-liq-title">
-        <header class="card-header">
-          <div class="card-title-row">
-            ${dotHtml('floor')}
-            <span class="card-title" id="tf-liq-title">Liquidation Clusters</span>
-            ${badgeHtml('LIQ', 'vp')}
-          </div>
-        </header>
-        <div class="card-body">${liqRows.join('')}</div>
-      </article>
-    `);
+    if (liqRows.length) {
+      cards.push(`
+        <article class="card" aria-labelledby="tf-liq-title">
+          <header class="card-header">
+            <div class="card-title-row">
+              ${dotHtml('floor')}
+              <span class="card-title" id="tf-liq-title">Liquidation Clusters</span>
+              ${badgeHtml('LIQ', 'vp')}
+            </div>
+          </header>
+          <div class="card-body">${liqRows.join('')}</div>
+        </article>
+      `);
+    }
   }
 
   if (!cards.length) {
@@ -1005,7 +1163,7 @@ function updateStatusBanner() {
     BELOW_INVAL: { cls: 'trim', label: 'BELOW INVALIDATION', msg: 'Closed 1D break of floor. <strong>PROTECTIVE TRIM active</strong> — exempt from Gatekeeper.' },
     PROTECTIVE_TRIM: { cls: 'trim', label: 'PROTECTIVE TRIM', msg: 'Emergency trim triggered. <strong>Reduce exposure immediately</strong>.' }
   };
-  const s = map[band] || map.MID_RANGE;
+  const s = map[band] || { cls: 'unknown', label: band, msg: `Unrecognized GATE band status: <strong>${esc(band)}</strong>. Verify pack.json before acting.` };
   banner.classList.remove('inactive');
   badge.className = 'status-badge status-' + s.cls;
   badge.textContent = s.label;
@@ -1035,7 +1193,7 @@ async function loadAll() {
     ]);
     navigatorData = nav; gateData = gate; whaleData = whale;
     spotPrev = spotPrice;
-    spotPrice = gate?.live_price || nav?.structure?.h1?.close || whale?.spot_price || null;
+    spotPrice = gate?.live_price || nav?.structure?.h1?.close || getWhalePrice(whale) || null;
     render();
     updateStatusBanner();
     startCountdown();
